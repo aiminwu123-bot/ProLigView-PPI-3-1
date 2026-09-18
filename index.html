@@ -54,6 +54,11 @@ input[type="text"]{width:100%}
 .btn:hover{background:#67e8f9}
 .btn-secondary{background:#334155;color:#e2e8f0}
 .btn-secondary:hover{background:#475569}
+/* 撤销/重做 */
+.hist-btn-group{margin-left:auto;display:flex;align-items:center;gap:6px}
+.hist-btn{display:inline-flex;align-items:center;gap:4px;background:#1e293b;color:#94a3b8;border:1px solid #334155;border-radius:7px;font-size:12px;padding:5px 11px;cursor:pointer;transition:.15s;user-select:none;font-family:inherit}
+.hist-btn:hover:not(.disabled){color:#22d3ee;border-color:#22d3ee}
+.hist-btn.disabled{opacity:.35;cursor:not-allowed}
 .btn-sm{padding:5px 10px;font-size:11px;width:auto;margin:0}
 .btn-warn{background:#f59e0b;color:#1a0f00}
 .btn-warn:hover{background:#fbbf24}
@@ -200,6 +205,10 @@ input[type="text"]{width:100%}
     <div class="nav-tab active" data-tab="ppi" onclick="switchTab('ppi')">PPI 分析</div>
     <div class="nav-tab" data-tab="align" onclick="switchTab('align')">结构叠加</div>
     <div class="nav-tab" data-tab="diff" onclick="switchTab('diff')">差异比对</div>
+    <div class="hist-btn-group">
+      <button class="hist-btn disabled" id="histUndoBtn" onclick="histUndo()" title="撤销 (Ctrl+Z)">↶ 撤销</button>
+      <button class="hist-btn disabled" id="histRedoBtn" onclick="histRedo()" title="重做 (Ctrl+Shift+Z / Ctrl+Y)">↷ 重做</button>
+    </div>
   </div>
   <div class="main-wrap">
     <!-- 侧边栏 -->
@@ -532,6 +541,96 @@ const angle3pts = (a,b,c) => { const ba=sub(a,b), bc=sub(c,b); return Math.acos(
 const on = id => $(id) && $(id).classList.contains('on');
 const num = (id, def) => { const el = $(id); const v = el ? parseFloat(el.value) : NaN; return Number.isFinite(v) ? v : def; };
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+// ============ 操作历史：撤销/重做（参数调整、模型旋转/缩放、视图聚焦等） ============
+let histUndoStack=[], histRedoStack=[], histLast=null, histBusy=false;
+const HIST_MAX=60;
+const histViewOf=v=>{try{return v?v.getView().map(x=>+x.toFixed(8)).join(','):''}catch(e){return''}};
+function collectHist(){
+  const controls={};
+  document.querySelectorAll('[id]').forEach(el=>{
+    const t=el.tagName;
+    if((t==='INPUT'||t==='SELECT'||t==='TEXTAREA')&&typeof el.value==='string'&&el.type!=='file')controls[el.id]=el.value;
+    if(el.classList&&el.classList.contains('on'))controls[el.id]='on:'+(el.classList.contains('on')?'1':'0');
+  });
+  const s={tab:currentTab,controls};
+  try{s.roles=JSON.parse(JSON.stringify(ppiChainRoles||{}))}catch(e){s.roles={}}
+  try{s.names=JSON.parse(JSON.stringify(ppiChainNames||{}))}catch(e){s.names={}}
+  try{s.colors=JSON.parse(JSON.stringify(ppiChainColors||{}))}catch(e){s.colors={}}
+  try{s.hidden=JSON.parse(JSON.stringify([...(ppiIfaceHidden||[])]))}catch(e){s.hidden=[]}
+  try{s.diffRoles=JSON.parse(JSON.stringify(diffChainRoles||{}))}catch(e){s.diffRoles={}}
+  s.view=histViewOf(viewer3d);s.viewWT=histViewOf(alignViewerWT);s.viewMut=histViewOf(alignViewerMut);
+  return s;
+}
+function histDiff(a,b){
+  if(!a||!b)return true;
+  const ka=Object.keys(a.controls),kb=Object.keys(b.controls);
+  if(ka.length!==kb.length)return true;
+  for(const k of ka)if(a.controls[k]!==b.controls[k])return true;
+  return JSON.stringify([a.roles,a.names,a.colors,a.hidden,a.diffRoles,a.tab])!==JSON.stringify([b.roles,b.names,b.colors,b.hidden,b.diffRoles,b.tab])
+    ||a.view!==b.view||a.viewWT!==b.viewWT||a.viewMut!==b.viewMut;
+}
+function histCommit(pending){
+  if(histBusy||!pending)return;
+  const cur=collectHist();
+  if(histDiff(cur,pending)){
+    histUndoStack.push(pending);if(histUndoStack.length>HIST_MAX)histUndoStack.shift();
+    histRedoStack.length=0;histLast=cur;histUpdateBtns();
+  }
+}
+function histMarkChange(){ if(histBusy)return; const cur=collectHist(); if(!histLast){histLast=cur;histUpdateBtns();return} if(histDiff(cur,histLast)){histUndoStack.push(histLast);if(histUndoStack.length>HIST_MAX)histUndoStack.shift();histRedoStack.length=0;histLast=cur;histUpdateBtns()} }
+function histRestore(s){
+  if(!s)return;
+  histBusy=true;
+  try{
+    if(s.tab&&s.tab!==currentTab&&typeof switchTab==='function')switchTab(s.tab);
+    Object.entries(s.controls||{}).forEach(([id,v])=>{
+      const el=document.getElementById(id);if(!el||el.type==='file')return;
+      try{
+        if(typeof v==='string'&&v.indexOf('on:')===0)el.classList.toggle('on',v==='on:1');
+        else if(el.tagName==='INPUT'||el.tagName==='SELECT'||el.tagName==='TEXTAREA')el.value=v;
+      }catch(e){}
+    });
+    if(s.roles)ppiChainRoles=s.roles;
+    if(s.names)ppiChainNames=s.names;
+    if(s.colors)ppiChainColors=s.colors;
+    if(typeof ppiBuildChainUI==='function')ppiBuildChainUI();
+    if(s.hidden)ppiIfaceHidden=new Set(s.hidden);
+    if(s.diffRoles)diffChainRoles=s.diffRoles;
+    if(typeof diffBuildChainUI==='function')diffBuildChainUI();
+    if(viewer3d&&s.view){try{viewer3d.setView(s.view.split(',').map(Number));}catch(e){}}
+    if(alignViewerWT&&s.viewWT){try{alignViewerWT.setView(s.viewWT.split(',').map(Number));}catch(e){}}
+    if(alignViewerMut&&s.viewMut){try{alignViewerMut.setView(s.viewMut.split(',').map(Number));}catch(e){}}
+    if(currentTab==='ppi'&&typeof renderPPI==='function')renderPPI();
+    else if(currentTab==='align'&&typeof renderAlign==='function')renderAlign();
+    else if(currentTab==='diff'&&typeof renderDiff==='function')renderDiff();
+  }finally{histBusy=false}
+  histLast=collectHist();histUpdateBtns();
+}
+function histUndo(){ if(!histUndoStack.length)return; histRedoStack.push(histLast); histRestore(histUndoStack.pop()); }
+function histRedo(){ if(!histRedoStack.length)return; histUndoStack.push(histLast); histRestore(histRedoStack.pop()); }
+function histUpdateBtns(){
+  const u=document.getElementById('histUndoBtn'),r=document.getElementById('histRedoBtn');
+  if(u)u.classList.toggle('disabled',!histUndoStack.length);
+  if(r)r.classList.toggle('disabled',!histRedoStack.length);
+}
+// 视图手势：拖拽/滚轮开始记快照，结束视角确实变化才入栈
+let histPtrPending=null,histWheelPending=null;
+const histIsViewer=e=>e&&e.closest&&!!e.closest('#viewer, #viewerWT-side, #viewerMut-side');
+document.addEventListener('pointerdown',e=>{if(!histIsViewer(e.target))return;histPtrPending={t:Date.now(),s:collectHist()}},true);
+document.addEventListener('pointerup',e=>{if(!histIsViewer(e.target)||!histPtrPending)return;const p=histPtrPending;histPtrPending=null;if(Date.now()-p.t>250)histCommit(p.s)},true);
+const histWheelDebounced=debounce(()=>{if(histWheelPending){histCommit(histWheelPending);histWheelPending=null}},350);
+document.addEventListener('wheel',e=>{if(!histIsViewer(e.target))return;if(!histWheelPending)histWheelPending=collectHist();histWheelDebounced()},{capture:true,passive:true});
+// 控件 change / 按钮与列表 click：状态变化即记录（diff 判重，无变化不产生历史）
+document.addEventListener('change',()=>histMarkChange());
+document.addEventListener('click',()=>histMarkChange());
+document.addEventListener('keydown',e=>{
+  if(document.getElementById('gate'))return;
+  const t=e.target;
+  if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'))return;
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(e.key==='z'||e.key==='Z')){e.preventDefault();histUndo()}
+  else if((e.ctrlKey||e.metaKey)&&e.shiftKey&&(e.key==='z'||e.key==='Z')){e.preventDefault();histRedo()}
+  else if((e.ctrlKey||e.metaKey)&&(e.key==='y'||e.key==='Y')){e.preventDefault();histRedo()}
+},true);
 
 // 空间网格邻近搜索：把 O(n²) 原子对遍历降为近似 O(n)，大结构提速几十倍
 function neighborPairs(A, B, cutoff, extra) {
@@ -568,6 +667,8 @@ function mixHex(c1,c2,t){const p=h=>{const n=parseInt(String(h).replace('#',''),
 // 半透明表面材质修正：只渲染正面(FrontSide=0)并写深度。
 // 3Dmol 默认双面材质会让背面壳层透过正面壳层二次混合，形成"背面重影/穿模斑块"
 function fixSurfMats(v){Object.values(v.surfaces||{}).forEach(s=>{Object.keys(s).forEach(k=>{const e=s[k];if(e&&e.mat){e.mat.side=0;e.mat.depthWrite=true;e.mat.needsUpdate=true}})})}
+// 表面透明度快速通道：直接改材质 opacity，不重建表面（拖动透明度滑块不再触发 VWS 重算）
+function setSurfOpacity(v,op){Object.values(v.surfaces||{}).forEach(s=>{Object.keys(s).forEach(k=>{const e=s[k];if(e&&e.mat){e.mat.transparent=op<1;e.mat.opacity=op;e.mat.needsUpdate=true}})})}
 
 // ==================== Shrake-Rupley 溶剂可及表面积（SASA）/ BSA 估算 ====================
 const SASA_PROBE=1.4;
@@ -984,7 +1085,11 @@ $('drop-ppi').ondrop=e=>{e.preventDefault();ppiLoad(e.dataTransfer.files[0])};
 // 互作虚线按类型突出显示开关（仅影响绘制，不影响检测与统计）
 document.querySelectorAll('.hlchip').forEach(el=>{el.onclick=()=>{el.classList.toggle('on');if(currentTab==='ppi')renderPPI()}});
 const ppiDebounced = debounce(()=>{ if(currentTab==='ppi') renderPPI(); }, 150);
-['bg-ppi','pc-ppi','if-op-ppi','rad-ppi','lw-ppi','sop-ppi','hmode-ppi','lsize-ppi','focusop-ppi','explode-ppi','if-dist-ppi','hb-dist-ppi','hb-angle-ppi','sb-dist-ppi','hy-dist-ppi','pp-min-ppi','pp-max-ppi','pp-cos-min-ppi','pp-cos-max-ppi','pc-dist-ppi','pc-angle-ppi','ss-dist-ppi','xb-dist-ppi','xb-angle-ppi','vw-buffer-ppi'].forEach(id=>{if($(id)){$(id).oninput=ppiDebounced;$(id).onchange=()=>{if(currentTab==='ppi')renderPPI()}}});
+// 轻量参数（仅改样式，无重建）：80ms；重量参数（重算/重建形状/表面/标签）：260ms，拖动更跟手
+const PPI_LIGHT_IDS=new Set(['pc-ppi','if-op-ppi','rad-ppi','focusop-ppi']);
+const ppiLightDebounced=debounce(()=>{ if(currentTab==='ppi') renderPPI(); },80);
+const ppiHeavyDebounced=debounce(()=>{ if(currentTab==='ppi') renderPPI(); },260);
+['bg-ppi','pc-ppi','if-op-ppi','rad-ppi','lw-ppi','sop-ppi','hmode-ppi','lsize-ppi','focusop-ppi','explode-ppi','if-dist-ppi','hb-dist-ppi','hb-angle-ppi','sb-dist-ppi','hy-dist-ppi','pp-min-ppi','pp-max-ppi','pp-cos-min-ppi','pp-cos-max-ppi','pc-dist-ppi','pc-angle-ppi','ss-dist-ppi','xb-dist-ppi','xb-angle-ppi','vw-buffer-ppi'].forEach(id=>{if($(id)){$(id).oninput=PPI_LIGHT_IDS.has(id)?ppiLightDebounced:ppiHeavyDebounced;$(id).onchange=()=>{if(currentTab==='ppi')renderPPI()}}});
 
 function ppiLoad(f){
   const r=new FileReader();
@@ -1044,6 +1149,7 @@ function ppiUpdateStats(){$('nRec-ppi').textContent=ppiChains.filter(c=>ppiChain
 
 // —— PPI 计算与绘制分离：结构/角色/阈值/开关变化才重算互作；颜色/透明度等仅刷新样式 ——
 let ppiIfaceArr = [], ppiResMap = {}, ppiCacheKey = '', ppiDrawKey = '';
+let ppiDomKey='', ppiConclKey='', ppiSopApplied=null;
 let ppiIfaceList = [], ppiIfaceDisp = [];
 let ppiIfaceHidden = new Set(), ppiIfaceClickTimer = null;
 let ppiChainResN = {};
@@ -1491,8 +1597,10 @@ function renderPPI(){
     });
   }
   // 形状与标签只在计算结果或标签参数变化时重建（虚线/标签创建是最大开销）
-  const dk=ck+'|'+(on('label-ppi')?1:0)+'|'+num('lsize-ppi',11)+'|'+bg+'|'+(on('surf-ppi')?1:0)+'|'+num('lw-ppi',3)+'|'+num('sop-ppi',0.72)+'|'+['HB','SB','HY','PP','PC','SS','XB','VW'].map(c=>on('hl-'+c+'-ppi')?1:0).join('')+'|'+num('explode-ppi',0)+'|'+(on('surfcut-ppi')?1:0)+'|'+[...ppiIfaceHidden].join(';');
+  const dk=ck+'|'+(on('label-ppi')?1:0)+'|'+num('lsize-ppi',11)+'|'+bg+'|'+(on('surf-ppi')?1:0)+'|'+num('lw-ppi',3)+'|'+['HB','SB','HY','PP','PC','SS','XB','VW'].map(c=>on('hl-'+c+'-ppi')?1:0).join('')+'|'+num('explode-ppi',0)+'|'+(on('surfcut-ppi')?1:0)+'|'+[...ppiIfaceHidden].join(';');
+  let ppiRebuilt=false;
   if(dk!==ppiDrawKey){
+    ppiRebuilt=true;
     ppiDrawKey=dk;
     viewer3d.removeAllShapes();viewer3d.removeAllLabels();viewer3d.removeAllSurfaces();
     if(on('surf-ppi')){
@@ -1506,6 +1614,7 @@ function renderPPI(){
         viewer3d.addSurface('VWS',{opacity:num('sop-ppi',0.72),color:ppiChainColors[ch]||PPI_CHAIN_PALETTE[i%PPI_CHAIN_PALETTE.length]},sel);
       });
       fixSurfMats(viewer3d); // 正面渲染+写深度，消除背面重影
+      ppiSopApplied=num('sop-ppi',0.72);
     }
     const lw=num('lw-ppi',3);
     const off=ppiExplodeVec;
@@ -1524,6 +1633,11 @@ function renderPPI(){
       ppiIfaceVisible().forEach(k=>{const atoms=ppiResMap[k]||[];const ca=atoms.find(a=>(a.atom||'').trim()==='CA')||atoms[0];if(ca)viewer3d.addLabel(k.split('|')[1]+k.split('|')[2],{position:pos(ca),fontSize:fs,fontColor:lcol,backgroundColor:lbg,backgroundOpacity:.85,borderColor:'#475569',borderThickness:.5,inFront:true})});
     }
   }
+  // 表面透明度快速通道：仅改材质 opacity，不重建表面（VWS 重建开销大，拖动滑块时明显卡顿）
+  if(on('surf-ppi')&&!ppiRebuilt){
+    const sopNow=num('sop-ppi',0.72);
+    if(ppiSopApplied!==sopNow){ppiSopApplied=sopNow;setSurfOpacity(viewer3d,sopNow)}
+  }
   ppiUpdateStatsTable();
   ppiUpdateConclusion();
   $('infoTitle').textContent='结构信息';
@@ -1533,6 +1647,14 @@ function renderPPI(){
   viewer3d.render();
 }
 function ppiUpdateStatsTable(){
+  // DOM 只随计算结果/链名/颜色/隐藏集变化重建；纯样式滑块拖动不触发（列表可达数百行，重建开销大）
+  const _domKey=ppiIxnData.map(ix=>ix.type+'|'+chainTag(ix.a1.chain||'_')+':'+ix.a1.resi+'|'+chainTag(ix.a2.chain||'_')+':'+ix.a2.resi+'|'+ix.detail).join('~')
+    +'#'+ppiIfaceList.map(r=>r.chain+':'+r.resi+':'+r.resn+':'+(r.eff?1:0)+':'+(r.core?1:0)+(r.b!==null?':'+r.b:'')).join('~')
+    +'#'+[...ppiIfaceHidden].join(';')
+    +'#'+ppiIfaceStats.raw+':'+ppiIfaceStats.eff+':'+ppiIfaceStats.core
+    +'#'+ppiChains.map(c=>c+':'+(ppiChainColors[c]||'')+':'+(ppiChainNames[c]||'')).join(',');
+  if(_domKey===ppiDomKey)return;
+  ppiDomKey=_domKey;
   const count=t=>ppiIxnData.filter(x=>x.type===t).length;
   $('stat-hb-ppi').textContent=count('HB');$('stat-sb-ppi').textContent=count('SB');$('stat-hy-ppi').textContent=count('HY');$('stat-pp-ppi').textContent=count('ππ');$('stat-pc-ppi').textContent=count('πCat');$('stat-ss-ppi').textContent=count('SS');$('stat-xb-ppi').textContent=count('XB');$('stat-vw-ppi').textContent=count('vdW');
   if($('stat-ifeff-ppi'))$('stat-ifeff-ppi').textContent=ppiIfaceStats.eff;
@@ -1564,6 +1686,12 @@ const IXN_TYPE_CN = {'HB':'氢键','SB':'盐桥','HY':'疏水','ππ':'π-π','�
 function resLabel(a){ return (a.chain||'_')+':'+(a.resn||'')+(a.resi||''); }
 function ppiUpdateConclusion(){
   const el=$('conclusion-ppi');if(!el)return;
+  const _ck=ppiIxnData.map(ix=>ix.type+'|'+chainTag(ix.a1.chain||'_')+':'+ix.a1.resi+'|'+chainTag(ix.a2.chain||'_')+':'+ix.a2.resi).join('~')
+    +'#'+ppiIfaceStats.raw+':'+ppiIfaceStats.eff+':'+ppiIfaceStats.core
+    +'#'+num('if-dist-ppi',5.0)+'|'+(on('plddt-ppi')?1:0)+'|'+(ppiPlddtApplied?1:0)+'|'+(typeof ppiBsa==='number'?Math.round(ppiBsa):'-')
+    +'#'+(ppiChainNames?JSON.stringify(ppiChainNames):'');
+  if(_ck===ppiConclKey)return;
+  ppiConclKey=_ck;
   const recChains=ppiChains.filter(c=>ppiChainRoles[c]==='receptor');
   const ligChains=ppiChains.filter(c=>ppiChainRoles[c]==='ligand');
   if(!ppiModel||!recChains.length||!ligChains.length){el.textContent='请先载入结构并至少各选一条受体链与配体链。';return}
@@ -1672,6 +1800,7 @@ let alignTextWT=null, alignTextMut=null, alignFmtWT='pdb', alignFmtMut='pdb';
 let alignCumRT=null, alignDataVer=0;
 let alignViewerWT=null, alignViewerMut=null, alignSideSyncGuard=false;
 let alignSideDataVer=-1, alignSurfKey='', alignSideSurfKey='';
+let alignDrawKey='';
 // 旋转平移复合：C = B∘A（先应用 A 再应用 B）
 function composeRT(A,B){
   const R=[[0,0,0],[0,0,0],[0,0,0]];
@@ -1907,6 +2036,9 @@ function renderAlignSide(){
   }
   alignViewerWT.render();alignViewerMut.render();
 }
+function alignDrawKeyNow(){
+  return $('bg-align').value+'|'+(on('label-align')?1:0)+'|'+(on('mutLine')?1:0)+'|'+(on('mutLabel')?1:0)+'|'+$('lsize-align').value+'|'+alignDataVer+'|'+(alignHasAligned?1:0)+'|'+alignMutations.length;
+}
 function renderAlign(){
   if(currentTab!=='align')return;
   // 并排对比模式：隐藏主视图，渲染左右同步子视图
@@ -1915,7 +2047,6 @@ function renderAlign(){
     renderAlignSide();alignUpdateInfo();return;
   }
   $('alignSideWrap').style.display='none';$('viewer').style.visibility='visible';
-  viewer3d.removeAllShapes();viewer3d.removeAllLabels();
   const sk=alignSurfKeyNow();
   if(sk!==alignSurfKey){alignSurfKey=sk;viewer3d.removeAllSurfaces();if(on('surf-align'))addAlignSurfaces(viewer3d,alignModelWT,alignModelMut)}
   if(alignModelWT)viewer3d.setStyle({model:alignModelWT},{});if(alignModelMut)viewer3d.setStyle({model:alignModelMut},{});
@@ -1925,8 +2056,13 @@ function renderAlign(){
   const surfOnA=on('surf-align');
   if(alignModelWT)viewer3d.setStyle({model:alignModelWT,hetflag:false},{cartoon:{color:colWT,opacity:surfOnA?1:opWT,arrows:true,style:'rectangle',thickness:0.4}});
   if(alignModelMut)viewer3d.setStyle({model:alignModelMut,hetflag:false},{cartoon:{color:colMUT,opacity:surfOnA?1:opMUT,arrows:true,style:'rectangle',thickness:0.4}});
-  if((on('mutLine')||on('mutLabel'))&&alignHasAligned&&alignMutations.length<=MUT_VISUAL_CAP){alignMutations.forEach(mut=>{if(on('mutLine')){viewer3d.addCylinder({start:mut.wtCA,end:mut.mutCA,radius:.06,dashed:true,fromCap:1,toCap:1,color:'#f59e0b'});viewer3d.addSphere({center:mut.wtCA,radius:.22,color:'#22c55e'});viewer3d.addSphere({center:mut.mutCA,radius:.22,color:'#ef4444'})}if(on('mutLabel')){const lcol=dark?'#e2e8f0':'#0f172a';const lbg=dark?'#0f172a':'#ffffff';viewer3d.addLabel(mut.wtRes+mut.resi+'→'+mut.mutRes,{position:mut.mutCA,fontSize:12,fontColor:lcol,backgroundColor:lbg,backgroundOpacity:.85,borderColor:'#f59e0b',borderThickness:.8,inFront:true})}})}
-  if(on('label-align')){const lcol=dark?'#e2e8f0':'#0f172a';const lbg=dark?'#0f172a':'#ffffff';const fs=+$('lsize-align').value;const addLabels=(m)=>{if(!m)return;const caAtoms=m.selectedAtoms({}).filter(a=>!a.hetflag&&(a.atom||'').trim()==='CA');caAtoms.forEach(a=>{viewer3d.addLabel((a.resn||'')+(a.resi||''),{position:pos(a),fontSize:fs,fontColor:lcol,backgroundColor:lbg,backgroundOpacity:.85,borderColor:'#475569',borderThickness:.5,inFront:true})})};addLabels(alignModelWT);addLabels(alignModelMut)}
+  const adk=alignDrawKeyNow();
+  if(adk!==alignDrawKey){
+    alignDrawKey=adk;
+    viewer3d.removeAllShapes();viewer3d.removeAllLabels();
+    if((on('mutLine')||on('mutLabel'))&&alignHasAligned&&alignMutations.length<=MUT_VISUAL_CAP){alignMutations.forEach(mut=>{if(on('mutLine')){viewer3d.addCylinder({start:mut.wtCA,end:mut.mutCA,radius:.06,dashed:true,fromCap:1,toCap:1,color:'#f59e0b'});viewer3d.addSphere({center:mut.wtCA,radius:.22,color:'#22c55e'});viewer3d.addSphere({center:mut.mutCA,radius:.22,color:'#ef4444'})}if(on('mutLabel')){const lcol=dark?'#e2e8f0':'#0f172a';const lbg=dark?'#0f172a':'#ffffff';viewer3d.addLabel(mut.wtRes+mut.resi+'→'+mut.mutRes,{position:mut.mutCA,fontSize:12,fontColor:lcol,backgroundColor:lbg,backgroundOpacity:.85,borderColor:'#f59e0b',borderThickness:.8,inFront:true})}})}
+    if(on('label-align')){const lcol=dark?'#e2e8f0':'#0f172a';const lbg=dark?'#0f172a':'#ffffff';const fs=+$('lsize-align').value;const addLabels=(m)=>{if(!m)return;const caAtoms=m.selectedAtoms({}).filter(a=>!a.hetflag&&(a.atom||'').trim()==='CA');caAtoms.forEach(a=>{viewer3d.addLabel((a.resn||'')+(a.resi||''),{position:pos(a),fontSize:fs,fontColor:lcol,backgroundColor:lbg,backgroundOpacity:.85,borderColor:'#475569',borderThickness:.5,inFront:true})})};addLabels(alignModelWT);addLabels(alignModelMut)}
+  }
   alignUpdateInfo();
   viewer3d.render();
 }
@@ -1936,6 +2072,7 @@ let diffModelWT=null, diffModelMut=null;
 let diffAllChains=[], diffChainRoles={}, diffMutations=[], diffHasAligned=false;
 let diffWtIxn=[], diffMutIxn=[], diffResults=[];
 let diffIxnKey='';
+let diffDrawKey='';
 let diffResultsView=[];
 
 // 事件
@@ -2025,7 +2162,6 @@ function diffFocusMut(idx){const m=diffMutations[idx];if(!m)return;const atoms=a
 
 function renderDiff(){
   if(currentTab!=='diff')return;
-  viewer3d.removeAllShapes();viewer3d.removeAllLabels();viewer3d.removeAllSurfaces();
   if(diffModelWT)viewer3d.setStyle({model:diffModelWT},{});if(diffModelMut)viewer3d.setStyle({model:diffModelMut},{});
   const bg='black';viewer3d.setBackgroundColor(bg);const dark=true;
   const colWT=$('col-wt-diff').value,opWT=+$('op-wt-diff').value;
@@ -2045,8 +2181,13 @@ function renderDiff(){
     diffCompare();updateDiffStats();
   }
   const drawIxn=(ix,isWT)=>{const c=ix.color;const p1=pos(ix.a1),p2=pos(ix.a2);if(ix.type==='SS')viewer3d.addCylinder({start:p1,end:p2,radius:.1,color:c,fromCap:1,toCap:1});else if(isWT)viewer3d.addLine({start:p1,end:p2,color:c,linewidth:2});else viewer3d.addLine({start:p1,end:p2,color:c,dashed:true,linewidth:2})};
-  diffWtIxn.forEach(ix=>drawIxn(ix,true));diffMutIxn.forEach(ix=>drawIxn(ix,false));
-  if((on('mutLine')||on('mutLabel'))&&diffHasAligned&&diffMutations.length<=MUT_VISUAL_CAP){diffMutations.forEach(mut=>{if(on('mutLine')){viewer3d.addCylinder({start:mut.wtCA,end:mut.mutCA,radius:.06,dashed:true,fromCap:1,toCap:1,color:'#f59e0b'});viewer3d.addSphere({center:mut.wtCA,radius:.22,color:'#22c55e'});viewer3d.addSphere({center:mut.mutCA,radius:.22,color:'#ef4444'})}if(on('mutLabel')){viewer3d.addLabel(mut.wtRes+mut.resi+'→'+mut.mutRes,{position:mut.mutCA,fontSize:12,fontColor:'#e2e8f0',backgroundColor:'#0f172a',backgroundOpacity:.85,borderColor:'#f59e0b',borderThickness:.8,inFront:true})}})}
+  const ddk=diffIxnKey+'|'+(on('mutLine')?1:0)+'|'+(on('mutLabel')?1:0)+'|'+(diffHasAligned?1:0)+'|'+(diffMutations.length<=MUT_VISUAL_CAP?diffMutations.length:'-');
+  if(ddk!==diffDrawKey){
+    diffDrawKey=ddk;
+    viewer3d.removeAllShapes();viewer3d.removeAllLabels();viewer3d.removeAllSurfaces();
+    diffWtIxn.forEach(ix=>drawIxn(ix,true));diffMutIxn.forEach(ix=>drawIxn(ix,false));
+    if((on('mutLine')||on('mutLabel'))&&diffHasAligned&&diffMutations.length<=MUT_VISUAL_CAP){diffMutations.forEach(mut=>{if(on('mutLine')){viewer3d.addCylinder({start:mut.wtCA,end:mut.mutCA,radius:.06,dashed:true,fromCap:1,toCap:1,color:'#f59e0b'});viewer3d.addSphere({center:mut.wtCA,radius:.22,color:'#22c55e'});viewer3d.addSphere({center:mut.mutCA,radius:.22,color:'#ef4444'})}if(on('mutLabel')){viewer3d.addLabel(mut.wtRes+mut.resi+'→'+mut.mutRes,{position:mut.mutCA,fontSize:12,fontColor:'#e2e8f0',backgroundColor:'#0f172a',backgroundOpacity:.85,borderColor:'#f59e0b',borderThickness:.8,inFront:true})}})}
+  }
   $('infoTitle').textContent='差异比对';
   $('infoLine1').innerHTML=diffModelWT?'<b style="color:#22c55e">WT-Partner</b> 已载入':'WT: 未载入';
   $('infoLine2').innerHTML=diffModelMut?'<b style="color:#ef4444">Mut-Partner</b> 已载入':'Mut: 未载入';
