@@ -1,0 +1,6 @@
+# AF3 预测测试数据（保留本地，不上传 GitHub）
+fold_*.cif
+fold_*.json
+
+# 本地临时文件
+项目状态报告.html

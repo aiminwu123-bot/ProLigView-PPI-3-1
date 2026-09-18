@@ -684,6 +684,7 @@ function switchTab(tab){
 }
 
 function togglePanel(panel){ panel.classList.toggle('open'); }
+const PNG_EXPORT_DPI=300; // 导出 PNG 的目标 DPI（写入 pHYs 元数据，满足论文投稿/印刷要求）
 // 高分辨率导出：临时提升 devicePixelRatio（容器尺寸不变，视野与标签比例与屏幕完全一致），随后恢复
 function hiResURI(v,scale){
   let origDesc;
@@ -694,7 +695,7 @@ function hiResURI(v,scale){
     origDesc=Object.getOwnPropertyDescriptor(window,'devicePixelRatio');
     const nativeDpr=window.devicePixelRatio||1;
     let target=Math.max(nativeDpr,2)*scale;
-    const maxSide=4096; // 防爆显存：限制导出最长边
+    const maxSide=6000; // 防爆显存：限制导出最长边（300dpi 下最长边约合 20 英寸，足够大图印刷）
     const cur=Math.max(w,h)*target;
     if(cur>maxSide)target*=maxSide/cur;
     Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:()=>target});
@@ -706,16 +707,48 @@ function hiResURI(v,scale){
     try{ v.resize();v.render(); }catch(_){}
   }
 }
+// 在 PNG 二进制中写入 pHYs 块，声明输出图片的物理分辨率（DPI）；失败时原样返回
+function pngWithDpi(dataUrl,dpi){
+  try{
+    const comma=dataUrl.indexOf(',');if(comma<0)return dataUrl;
+    const raw=atob(dataUrl.slice(comma+1));
+    const n=raw.length;
+    if(n<33||raw.charCodeAt(0)!==0x89||raw.charCodeAt(1)!==0x50||raw.charCodeAt(2)!==0x4E||raw.charCodeAt(3)!==0x47)return dataUrl;
+    const bin=new Uint8Array(n);for(let i=0;i<n;i++)bin[i]=raw.charCodeAt(i);
+    const ihdrLen=((bin[8]<<24)|(bin[9]<<16)|(bin[10]<<8)|bin[11])>>>0;
+    if(String.fromCharCode(bin[12],bin[13],bin[14],bin[15])!=='IHDR')return dataUrl;
+    const crcTbl=new Uint32Array(256);
+    for(let t=0;t<256;t++){let c=t;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);crcTbl[t]=c>>>0;}
+    const ihdrEnd=8+4+4+ihdrLen+4; // 签名 + IHDR（含 CRC）结束位置
+    const pHYsLen=9;
+    const out=new Uint8Array(n+pHYsLen+12);
+    out.set(bin.subarray(0,ihdrEnd),0);
+    let o=ihdrEnd;
+    out[o]=0;out[o+1]=0;out[o+2]=0;out[o+3]=pHYsLen;
+    out[o+4]=0x70;out[o+5]=0x48;out[o+6]=0x59;out[o+7]=0x73; // "pHYs"
+    const ppm=Math.round(dpi/0.0254); // 像素/米（300dpi≈11811）
+    out[o+8]=ppm>>>24;out[o+9]=(ppm>>>16)&0xFF;out[o+10]=(ppm>>>8)&0xFF;out[o+11]=ppm&0xFF;   // X 像素/米
+    out[o+12]=ppm>>>24;out[o+13]=(ppm>>>16)&0xFF;out[o+14]=(ppm>>>8)&0xFF;out[o+15]=ppm&0xFF; // Y 像素/米
+    out[o+16]=1; // 单位标志：米
+    let c=0xFFFFFFFF;for(let i=0;i<4+pHYsLen;i++){const v=out[o+4+i];c=crcTbl[(c^v)&0xFF]^(c>>>8);} // CRC：类型+数据
+    c=(c^0xFFFFFFFF)>>>0;
+    out[o+17]=c>>>24;out[o+18]=(c>>>16)&0xFF;out[o+19]=(c>>>8)&0xFF;out[o+20]=c&0xFF;
+    out.set(bin.subarray(ihdrEnd),o+pHYsLen+12);
+    let b64='';
+    for(let i=0;i<out.length;i+=0x8000){b64+=String.fromCharCode.apply(null,out.subarray(i,i+0x8000));}
+    return dataUrl.slice(0,comma)+','+btoa(b64);
+  }catch(e){ console.warn('PNG DPI 元数据写入失败，使用原始导出',e); return dataUrl; }
+}
 function exportPng(){
   if(!viewer3d) return;
-  const S=3; // 固定 3 倍清晰度
+  const S=3; // 固定 3 倍清晰度（叠加 300dpi 元数据，直接满足论文/印刷用图要求）
   // 并排对比模式：分别导出 WT / Mut 两张图
   if(currentTab==='align'&&on('sideBySide')&&alignViewerWT&&alignViewerMut){
-    const a1=document.createElement('a');a1.href=hiResURI(alignViewerWT,S);a1.download='ProLigView_align_WT.png';a1.click();
-    const a2=document.createElement('a');a2.href=hiResURI(alignViewerMut,S);a2.download='ProLigView_align_Mut.png';a2.click();
+    const a1=document.createElement('a');a1.href=pngWithDpi(hiResURI(alignViewerWT,S),PNG_EXPORT_DPI);a1.download='ProLigView_align_WT.png';a1.click();
+    const a2=document.createElement('a');a2.href=pngWithDpi(hiResURI(alignViewerMut,S),PNG_EXPORT_DPI);a2.download='ProLigView_align_Mut.png';a2.click();
     return;
   }
-  const a=document.createElement('a'); a.href=hiResURI(viewer3d,S); a.download='ProLigView_'+currentTab+'.png'; a.click();
+  const a=document.createElement('a'); a.href=pngWithDpi(hiResURI(viewer3d,S),PNG_EXPORT_DPI); a.download='ProLigView_'+currentTab+'.png'; a.click();
 }
 
 // 四元数乘法（a∘b，[x,y,z,w] 格式，与 3Dmol getView 一致）
