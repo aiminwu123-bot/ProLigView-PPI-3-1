@@ -147,6 +147,28 @@ input[type="text"]{width:100%}
 .float-legend .dot{width:10px;height:10px;border-radius:50%}
 .float-legend .line{width:14px;height:3px;border-radius:2px}
 
+/* ===== 序列条（视图底部，PyMOL 风格） ===== */
+#seqBar{position:absolute;left:0;right:0;bottom:0;z-index:9;background:rgba(7,13,24,.92);border-top:1px solid #1e293b;backdrop-filter:blur(4px);padding:4px 10px 5px;display:none;font-size:11px;color:#cbd5e1;user-select:none}
+#seqChainTabs{display:flex;gap:4px;margin-bottom:3px;flex-wrap:wrap}
+.seqtab{padding:1px 8px;border-radius:8px;border:1px solid #334155;cursor:pointer;font-size:10.5px;color:#94a3b8;background:transparent}
+.seqtab.on{color:#0f172a;font-weight:700}
+#seqStrip{overflow-x:auto;white-space:nowrap;padding:9px 0 5px;scrollbar-width:thin}
+#seqStrip::-webkit-scrollbar{height:5px}
+.seqres{display:inline-block;width:13px;text-align:center;font-family:Consolas,Menlo,monospace;font-size:11px;color:#64748b;cursor:crosshair;position:relative;border-radius:2px;line-height:15px;vertical-align:top}
+.seqres:hover{background:#facc15;color:#0f172a;font-weight:700}
+.seqres.iface{color:#e2e8f0}
+.seqres.sel{background:#38bdf8;color:#0f172a}
+.seqres .tick{position:absolute;top:-9px;left:0;right:0;font-size:8px;color:#475569;pointer-events:none}
+.seqres .band{position:absolute;left:0;right:0;bottom:-3px;height:3px;border-radius:1px;pointer-events:none}
+#seqAnnotRow{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;align-items:center;min-height:18px}
+.seqannot{display:inline-flex;align-items:center;gap:4px;font-size:10px;padding:1px 6px;border-radius:8px;border:1px solid;cursor:pointer;background:transparent;color:#e2e8f0}
+.seqannot:hover{background:#1e293b}
+.seqannot .x{cursor:pointer;color:#94a3b8;font-weight:700}
+.seqannot .x:hover{color:#ef4444}
+#seqAnnotForm{display:none;gap:5px;align-items:center;font-size:10.5px;color:#94a3b8}
+#seqAnnotForm input[type=text]{width:120px;padding:2px 6px;font-size:10.5px;background:#0b1220}
+.seqhint{font-size:9.5px;color:#475569;margin-left:auto}
+
 /* 标签内容切换 */
 .tab-content{display:none}
 .tab-content.active{display:block}
@@ -300,6 +322,7 @@ input[type="text"]{width:100%}
       <div class="row"><span>显示残基标签</span><i id="label-ppi" class="toggle on"></i></div>
       <div class="row"><span>标签字号</span><input id="lsize-ppi" type="range" min="9" max="18" step="1" value="11"></div>
       <div class="row"><span>氢显示</span><select id="hmode-ppi"><option value="polar">仅极性</option><option value="all">全部</option><option value="none">隐藏</option></select></div>
+      <div class="row"><span>显示序列条（视图底部）</span><i id="seqbar-ppi" class="toggle on"></i></div>
     </div>
   </div>
   <div class="panel open">
@@ -523,6 +546,21 @@ input[type="text"]{width:100%}
         <span id="infoDetail">-</span>
       </div>
       <div class="float-legend" id="legend"></div>
+      <div id="seqBar">
+        <div id="seqChainTabs"></div>
+        <div id="seqStrip"></div>
+        <div id="seqAnnotRow">
+          <div id="seqAnnotForm">
+            <span id="seqAnnotRange"></span>
+            <input id="seqAnnotName" type="text" placeholder="注释名（如 domain / motif）">
+            <input id="seqAnnotColor" type="color" value="#f59e0b">
+            <label style="display:flex;align-items:center;gap:3px;cursor:pointer"><input id="seqAnnot3D" type="checkbox" checked>3D 着色</label>
+            <button class="btn btn-sm" style="margin:0" onclick="ppiSeqAnnotAdd()">添加</button>
+            <button class="btn btn-sm btn-secondary" style="margin:0" onclick="ppiSeqAnnotCancel()">取消</button>
+          </div>
+          <span class="seqhint">悬停在 3D 中定位残基 · 按住拖选一段可添加注释</span>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -603,6 +641,7 @@ function histRestore(s){
     if(currentTab==='ppi'&&typeof renderPPI==='function')renderPPI();
     else if(currentTab==='align'&&typeof renderAlign==='function')renderAlign();
     else if(currentTab==='diff'&&typeof renderDiff==='function')renderDiff();
+    if(typeof ppiSeqBarSync==='function')ppiSeqBarSync();
   }finally{histBusy=false}
   histLast=collectHist();histUpdateBtns();
 }
@@ -773,6 +812,8 @@ function switchTab(tab){
   document.querySelectorAll('.tab-content').forEach(el=>el.classList.toggle('active', el.id==='tab-'+tab));
   // 不用 viewer3d.clear()（会把模型删掉导致无法重渲染）；改为隐藏所有模型再渲染当前标签
   viewer3d.removeAllShapes();viewer3d.removeAllLabels();viewer3d.removeAllSurfaces();
+  ppiSeqHoverShape=null;ppiSeqHoverLabel=null; // 悬停句柄已随 shapes 清空
+  if(typeof ppiSeqBarSync==='function')ppiSeqBarSync();
   ppiDrawKey=''; // 形状已被清空，强制 PPI 重建虚线/标签
   alignSurfKey='';alignSideSurfKey=''; // 表面已被清空，强制重建
   const sideOn=(tab==='align'&&on('sideBySide'));
@@ -1082,6 +1123,8 @@ $('file-ppi').onchange=e=>ppiLoad(e.target.files[0]);
 $('drop-ppi').ondragover=e=>e.preventDefault();
 $('drop-ppi').ondrop=e=>{e.preventDefault();ppiLoad(e.dataTransfer.files[0])};
 ['iHB-ppi','iSB-ppi','iHY-ppi','iPP-ppi','iPC-ppi','iSS-ppi','iXB-ppi','iVW-ppi','pocket-ppi','label-ppi','focus-ppi','surf-ppi','plddt-ppi','bsa-ppi','surfcut-ppi'].forEach(id=>{if($(id))$(id).onclick=()=>{$(id).classList.toggle('on');if(currentTab==='ppi')renderPPI()}});
+// 序列条开关：只控制显隐，不触发重渲染
+if($('seqbar-ppi'))$('seqbar-ppi').onclick=()=>{$('seqbar-ppi').classList.toggle('on');ppiSeqBarSync()};
 // 互作虚线按类型突出显示开关（仅影响绘制，不影响检测与统计）
 document.querySelectorAll('.hlchip').forEach(el=>{el.onclick=()=>{el.classList.toggle('on');if(currentTab==='ppi')renderPPI()}});
 const ppiDebounced = debounce(()=>{ if(currentTab==='ppi') renderPPI(); }, 150);
@@ -1108,6 +1151,7 @@ function ppiLoad(f){
     ppiPairNet=null;const _ps=$('pairNetSvg');if(_ps)_ps.innerHTML='';const _pt=$('pairTableWrap');if(_pt){_pt.style.display='none';_pt.innerHTML=''}const _pm=$('pairNetSummary');if(_pm)_pm.innerHTML='';const _pe=$('btnPairExport');if(_pe)_pe.style.display='none';
     ppiAf3Iptm=null;ppiAf3Pae=null;ppiAf3Meta=null;const _af=$('af3confInfo');if(_af)_af.innerHTML='';
     ppiBuildChainUI();
+    ppiBuildSeq();
     $('hint').style.display='none';
     $('floatInfo').style.display='block';
     if(currentTab==='ppi'){renderPPI();viewer3d.zoomTo({});viewer3d.zoom(0.8);viewer3d.render()}
@@ -1140,6 +1184,7 @@ function ppiRefreshChainNames(){
   const grid=$('chainGrid-ppi');
   [...grid.children].forEach((div,i)=>{if(ppiChains[i]!==undefined)div.textContent=chainDisp(ppiChains[i])});
   $('infoLine1').innerHTML=ppiChains.map(c=>'<b>'+chainDisp(c)+'</b>('+(ppiChainRoles[c]==='receptor'?'受体':(ppiChainRoles[c]==='ligand'?'配体':'未选'))+')').join(' · ');
+  if(typeof ppiRenderSeqBar==='function')ppiRenderSeqBar(); // 序列条链名同步
   ppiUpdateStatsTable();ppiUpdateConclusion();
 }
 function ppiCycleRole(ch,el){const cur=ppiChainRoles[ch];ppiChainRoles[ch]=cur==='receptor'?'ligand':(cur==='ligand'?'':'receptor');el.className='chain-chip '+(ppiChainRoles[ch]||'');ppiUpdateStats();renderPPI()}
@@ -1568,7 +1613,7 @@ function renderPPI(){
   const dark=bg!=='white';const pc=$('pc-ppi').value,rad=num('rad-ppi',0.16);
   restorePpiCoords(); // 互作计算始终基于原始坐标（拉开距离只是显示层偏移）
   const ck=ppiComputeKey();
-  if(ck!==ppiCacheKey){computePPI();ppiCacheKey=ck;ppiDrawKey='';}
+  if(ck!==ppiCacheKey){computePPI();ppiCacheKey=ck;ppiDrawKey='';ppiRenderSeqBar();}
   applyPpiExplode(num('explode-ppi',0)); // 显示层：把配体链沿质心连线平移
   // 透明度逻辑（避免多层半透明叠加杂乱）：
   //  · 开表面时卡通一律不透明（PyMOL 惯例），界面靠"表面开窗"露出，表面浓度用表面滑块调
@@ -1578,6 +1623,12 @@ function renderPPI(){
   // 样式每次刷新（便宜），注意顺序：卡通底色 → 链着色 → 界面残基棒（后者覆盖前者）
   viewer3d.setStyle({model:ppiModel,hetflag:false},{cartoon:{color:pc,opacity:baseOp,arrows:true,style:'rectangle',thickness:0.4}});
   ppiChains.forEach((ch,i)=>{viewer3d.setStyle({model:ppiModel,hetflag:false,chain:ch},{cartoon:{color:ppiChainColors[ch]||PPI_CHAIN_PALETTE[i%PPI_CHAIN_PALETTE.length],opacity:baseOp,arrows:true,style:'rectangle',thickness:0.4}})});
+  // 序列条注释的 3D 着色：链着色之后、界面覆盖之前（界面高亮优先级更高；随 PNG/GIF 导出）
+  if(ppiSeqAnnots&&ppiSeqAnnots.length)ppiSeqAnnots.forEach(an=>{
+    if(!an.show3D)return;
+    const resis=[];for(let r=an.start;r<=an.end;r++)resis.push(r);
+    viewer3d.setStyle({model:ppiModel,hetflag:false,chain:an.chain==='_'?'':an.chain,resi:resis},{cartoon:{color:an.color,opacity:1,arrows:true,style:'rectangle',thickness:0.4}});
+  });
   const resStickR=rad*0.7;
   // 界面残基最终覆盖层：cartoon 与 stick 合并在同一次 setStyle（3Dmol setStyle 是整体替换，分开调用会互相清掉）
   const pocket=on('pocket-ppi');
@@ -1791,6 +1842,139 @@ function ppiIfaceClick(i){clearTimeout(ppiIfaceClickTimer);ppiIfaceClickTimer=se
 function ppiIfaceToggleHide(i){clearTimeout(ppiIfaceClickTimer);const r=ppiIfaceList[i];if(!r)return;const k=r.chain+'|'+r.resi+'|'+r.resn;if(ppiIfaceHidden.has(k))ppiIfaceHidden.delete(k);else ppiIfaceHidden.add(k);renderPPI()}
 function ppiIfaceReset(){ppiIfaceHidden.clear();renderPPI()}
 
+// ==================== 序列条：链序列展示 · 悬停定位 · 区段注释 ====================
+let ppiSeqData={}, ppiSeqChain='', ppiSeqAnnots=[], ppiSeqSel=null;
+let ppiSeqHoverShape=null, ppiSeqHoverLabel=null;
+const PPI_ANNOT_PALETTE=['#f59e0b','#22d3ee','#a855f7','#22c55e','#ef4444','#f97316','#38bdf8','#e879f9'];
+// 从模型原子提取各链序列（CA 优先，记录 CA 坐标供悬停定位；缺失残基按编号自然跳过）
+function ppiBuildSeq(){
+  ppiSeqData={};ppiSeqChain='';ppiSeqAnnots=[];ppiSeqSel=null;ppiSeqClearHover();
+  if(!ppiModel)return;
+  const byChain={};
+  ppiModel.selectedAtoms({}).forEach(a=>{
+    if(a.hetflag)return;
+    const ch=a.chain||'_';
+    ((byChain[ch]=byChain[ch]||{})[a.resi]=byChain[ch][a.resi]||[]).push(a);
+  });
+  Object.keys(byChain).forEach(ch=>{
+    ppiSeqData[ch]=Object.keys(byChain[ch]).map(Number).sort((a,b)=>a-b).map(ri=>{
+      const ra=byChain[ch][ri];
+      const ca=ra.find(a=>(a.atom||'').trim()==='CA')||ra[0];
+      const resn=(ca.resn||'UNK').toUpperCase();
+      return{resi:ri,resn,one:AA3TO1[resn]||'X',ca:pos(ca)};
+    });
+  });
+  ppiSeqChain=ppiChains[0]||Object.keys(ppiSeqData)[0]||'';
+  ppiRenderSeqBar();
+}
+// 只在 PPI 标签页、开关开启且有序列数据时显示
+function ppiSeqBarSync(){
+  const bar=$('seqBar');if(!bar)return;
+  bar.style.display=(currentTab==='ppi'&&on('seqbar-ppi')&&ppiModel&&Object.keys(ppiSeqData).length)?'block':'none';
+}
+function ppiRenderSeqBar(){
+  const tabs=$('seqChainTabs'),strip=$('seqStrip');if(!tabs||!strip)return;
+  if(!Object.keys(ppiSeqData).length){tabs.innerHTML='';strip.innerHTML='';ppiRenderAnnotChips();ppiSeqBarSync();return}
+  if(!ppiSeqData[ppiSeqChain])ppiSeqChain=Object.keys(ppiSeqData).sort()[0];
+  tabs.innerHTML='';
+  Object.keys(ppiSeqData).sort().forEach(ch=>{
+    const t=document.createElement('span');
+    t.className='seqtab'+(ch===ppiSeqChain?' on':'');
+    const col=ppiChainColors[ch]||'#94a3b8';
+    t.textContent=chainTag(ch)+' · '+ppiSeqData[ch].length+' aa';
+    t.style.borderColor=col;
+    if(ch===ppiSeqChain)t.style.background=col;
+    t.onclick=()=>{ppiSeqChain=ch;ppiSeqSel=null;ppiRenderSeqBar()};
+    tabs.appendChild(t);
+  });
+  const ifaceSet=new Set((ppiIfaceList||[]).map(r=>r.chain+'|'+r.resi));
+  strip.innerHTML='';
+  ppiSeqData[ppiSeqChain].forEach((r,idx)=>{
+    const s=document.createElement('span');
+    s.className='seqres'+(ifaceSet.has(ppiSeqChain+'|'+r.resi)?' iface':'');
+    s.textContent=r.one;
+    if(r.resi%10===0||idx===0){const tk=document.createElement('span');tk.className='tick';tk.textContent=r.resi;s.appendChild(tk)}
+    ppiSeqAnnots.forEach(an=>{
+      if(an.chain===ppiSeqChain&&r.resi>=an.start&&r.resi<=an.end){
+        const b=document.createElement('span');b.className='band';b.style.background=an.color;s.appendChild(b);
+      }
+    });
+    s.title=chainTag(ppiSeqChain)+':'+r.resn+r.resi;
+    s.onmouseenter=()=>{ppiSeqHover(ppiSeqChain,r);if(ppiSeqSel&&ppiSeqSel.drag)ppiSeqSelExtend(idx)};
+    s.onmouseleave=()=>ppiSeqClearHover();
+    s.onmousedown=e=>{e.preventDefault();ppiSeqSel={chain:ppiSeqChain,a:idx,b:idx,drag:true};ppiSeqSelPaint()};
+    strip.appendChild(s);
+  });
+  ppiRenderAnnotChips();
+  ppiSeqBarSync();
+}
+// 拖选结束（在条外松开也能完成选段）
+document.addEventListener('mouseup',()=>{if(ppiSeqSel&&ppiSeqSel.drag){ppiSeqSel.drag=false;ppiSeqAnnotFormShow()}});
+function ppiSeqSelExtend(idx){if(!ppiSeqSel)return;ppiSeqSel.b=idx;ppiSeqSelPaint()}
+function ppiSeqSelPaint(){
+  const strip=$('seqStrip');if(!strip||!ppiSeqSel)return;
+  const lo=Math.min(ppiSeqSel.a,ppiSeqSel.b),hi=Math.max(ppiSeqSel.a,ppiSeqSel.b);
+  [...strip.children].forEach((s,i)=>s.classList.toggle('sel',i>=lo&&i<=hi));
+}
+// 悬停高亮：临时黄色小球+残基标签（句柄单独移除，绝不动互作虚线等既有 shapes）
+function ppiSeqHover(chain,r){
+  ppiSeqClearHover(true);
+  if(!viewer3d||currentTab!=='ppi')return;
+  try{
+    ppiSeqHoverShape=viewer3d.addSphere({center:r.ca,radius:2.0,color:'#facc15'});
+    ppiSeqHoverLabel=viewer3d.addLabel(chainTag(chain)+':'+r.resn+r.resi,{position:r.ca,fontSize:12,fontColor:'#0f172a',backgroundColor:'#facc15',backgroundOpacity:.9,inFront:true});
+    viewer3d.render();
+  }catch(e){}
+}
+function ppiSeqClearHover(silent){
+  try{if(ppiSeqHoverShape)viewer3d.removeShape(ppiSeqHoverShape)}catch(e){}
+  try{if(ppiSeqHoverLabel)viewer3d.removeLabel(ppiSeqHoverLabel)}catch(e){}
+  ppiSeqHoverShape=null;ppiSeqHoverLabel=null;
+  if(!silent&&viewer3d&&currentTab==='ppi'){try{viewer3d.render()}catch(e){}}
+}
+// —— 区段注释（保守结构域 / motif 等）——
+function ppiSeqAnnotFormShow(){
+  const f=$('seqAnnotForm');if(!f||!ppiSeqSel)return;
+  const d=ppiSeqData[ppiSeqSel.chain];if(!d)return;
+  ppiSeqSel.lo=Math.min(ppiSeqSel.a,ppiSeqSel.b);
+  ppiSeqSel.hi=Math.max(ppiSeqSel.a,ppiSeqSel.b);
+  $('seqAnnotRange').textContent=chainTag(ppiSeqSel.chain)+' '+d[ppiSeqSel.lo].resi+'–'+d[ppiSeqSel.hi].resi+' ('+(ppiSeqSel.hi-ppiSeqSel.lo+1)+' aa)';
+  $('seqAnnotColor').value=PPI_ANNOT_PALETTE[ppiSeqAnnots.length%PPI_ANNOT_PALETTE.length];
+  $('seqAnnotName').value='';
+  f.style.display='inline-flex';
+  $('seqAnnotName').focus();
+}
+function ppiSeqAnnotAdd(){
+  if(!ppiSeqSel)return;
+  const d=ppiSeqData[ppiSeqSel.chain];if(!d)return;
+  const name=($('seqAnnotName').value||'').trim()||('区段 '+(ppiSeqAnnots.length+1));
+  ppiSeqAnnots.push({id:Date.now()+Math.random(),chain:ppiSeqSel.chain,start:d[ppiSeqSel.lo].resi,end:d[ppiSeqSel.hi].resi,name,color:$('seqAnnotColor').value,show3D:$('seqAnnot3D').checked});
+  ppiSeqSel=null;$('seqAnnotForm').style.display='none';
+  ppiRenderSeqBar();
+  if(currentTab==='ppi')renderPPI();
+}
+function ppiSeqAnnotCancel(){ppiSeqSel=null;$('seqAnnotForm').style.display='none';ppiRenderSeqBar()}
+function ppiSeqAnnotDel(id){ppiSeqAnnots=ppiSeqAnnots.filter(a=>a.id!==id);ppiRenderSeqBar();if(currentTab==='ppi')renderPPI()}
+function ppiRenderAnnotChips(){
+  const row=$('seqAnnotRow');if(!row)return;
+  row.querySelectorAll('.seqannot').forEach(e=>e.remove());
+  const hint=row.querySelector('.seqhint');
+  ppiSeqAnnots.forEach(an=>{
+    const c=document.createElement('span');
+    c.className='seqannot';c.style.borderColor=an.color;
+    c.innerHTML='<span style="width:8px;height:8px;border-radius:2px;background:'+an.color+'"></span>'
+      +an.name+' · '+chainTag(an.chain)+' '+an.start+'–'+an.end+(an.show3D?'':' · 仅序列')
+      +' <span class="x">×</span>';
+    c.title='点击定位到该 3D 区段；× 删除';
+    c.onclick=e=>{if(e.target.classList.contains('x')){ppiSeqAnnotDel(an.id);return}ppiSeqAnnotZoom(an)};
+    row.insertBefore(c,hint);
+  });
+}
+function ppiSeqAnnotZoom(an){
+  if(!ppiModel)return;
+  zoomToAtoms(ppiModel.selectedAtoms({}).filter(a=>!a.hetflag&&(a.chain||'_')===an.chain&&a.resi>=an.start&&a.resi<=an.end));
+}
+
 // ==================== Align 模块状态 ====================
 let alignModelWT=null, alignModelMut=null;
 let alignChains=[], alignMutations=[], alignHasAligned=false;
@@ -1845,7 +2029,7 @@ function alignLoadFile(f,label){
 function updateAlignSelect(){const sel=$('alignChain');sel.innerHTML='<option value="">全部链</option>';alignChains.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent='Chain '+c;sel.appendChild(o)})}
 
 // ==================== 序列比对辅助叠加（同源蛋白） ====================
-const AA3TO1={ALA:'A',ARG:'R',ASN:'N',ASP:'D',CYS:'C',GLN:'Q',GLU:'E',GLY:'G',HIS:'H',ILE:'I',LEU:'L',LYS:'K',MET:'M',PHE:'F',PRO:'P',SER:'S',THR:'T',TRP:'W',TYR:'Y',VAL:'V',MSE:'M',SEC:'U',PYL:'O',ASX:'B',GLX:'Z',UNK:'X'};
+const AA3TO1={ALA:'A',ARG:'R',ASN:'N',ASP:'D',CYS:'C',GLN:'Q',GLU:'E',GLY:'G',HIS:'H',HID:'H',HIE:'H',HIP:'H',HSD:'H',HSE:'H',HSP:'H',ILE:'I',LEU:'L',LYS:'K',MET:'M',PHE:'F',PRO:'P',SER:'S',THR:'T',TRP:'W',TYR:'Y',VAL:'V',MSE:'M',SEC:'U',PYL:'O',ASX:'B',GLX:'Z',UNK:'X'};
 const B62=(()=>{
   const order='ARNDCQEGHILKMFPSTWYV';
   const rows=[
