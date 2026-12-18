@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ProLigView — 蛋白互作分析套件</title>
-<script src="https://3Dmol.org/build/3Dmol-min.js"></script>
+<link rel="icon" href="data:,">
+<script src="3Dmol-min.js"></script>
 <script src="gif.js"></script>
 <style>
 *{box-sizing:border-box}
@@ -376,39 +377,83 @@ input[type="text"]{width:100%}
 <!-- ==================== Align 模块 ==================== -->
 <div id="tab-align" class="tab-content">
   <div class="panel open">
-    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>载入野生型 (WT)</b><span class="arrow">▶</span></div>
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b id="loadRefTitle">载入野生型 (WT)</b><span class="arrow">▶</span></div>
     <div class="panel-body">
       <div id="drop-wt" class="drop">拖入或点击选择 WT 结构</div>
       <input id="file-wt" hidden type="file" accept=".pdb,.ent,.cif,.mmcif">
-      <div class="row" style="margin-top:8px"><span>WT 着色</span><input id="col-wt" type="color" value="#22c55e"></div>
-      <div class="row"><span>WT Cartoon 透明度</span><input id="op-wt" type="range" min="0.1" max="1" step="0.05" value="0.85"></div>
+      <div class="row" style="margin-top:8px"><span id="refColorLabel">WT 着色</span><input id="col-wt" type="color" value="#22c55e"></div>
+      <div class="row"><span>参考模型 Cartoon 透明度</span><input id="op-wt" type="range" min="0.1" max="1" step="0.05" value="0.85"></div>
+      <div id="chainNamesRef" style="margin-top:8px"></div>
+      <div class="complex-only" style="margin-top:9px;padding-top:8px;border-top:1px solid #1e293b">
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:5px">参考模型置信度 JSON（可选）</div>
+        <div id="drop-conf-wt" class="drop">上传 PAE / ipTM JSON，可一次选择多个</div>
+        <input id="file-conf-wt" hidden type="file" accept=".json" multiple>
+        <div id="confStatusRef" style="font-size:10.5px;color:#64748b;line-height:1.5">支持 AlphaFold full_data 与 summary_confidences，可分次上传。</div>
+      </div>
     </div>
   </div>
   <div class="panel open">
-    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>载入突变体 (Mut)</b><span class="arrow">▶</span></div>
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b id="loadMobileTitle">载入突变体 (Mut)</b><span class="arrow">▶</span></div>
     <div class="panel-body">
       <div id="drop-mut" class="drop">拖入或点击选择 Mut 结构</div>
       <input id="file-mut" hidden type="file" accept=".pdb,.ent,.cif,.mmcif">
-      <div class="row" style="margin-top:8px"><span>Mut 着色</span><input id="col-mut" type="color" value="#ef4444"></div>
-      <div class="row"><span>Mut Cartoon 透明度</span><input id="op-mut" type="range" min="0.1" max="1" step="0.05" value="0.6"></div>
+      <div class="row" style="margin-top:8px"><span id="mobileColorLabel">Mut 着色</span><input id="col-mut" type="color" value="#ef4444"></div>
+      <div class="row"><span>移动模型 Cartoon 透明度</span><input id="op-mut" type="range" min="0.1" max="1" step="0.05" value="0.6"></div>
+      <div id="chainNamesMut" style="margin-top:8px"></div>
+      <div class="complex-only" style="margin-top:9px;padding-top:8px;border-top:1px solid #1e293b">
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:5px">移动模型置信度 JSON（可选）</div>
+        <div id="drop-conf-mut" class="drop">上传 PAE / ipTM JSON，可一次选择多个</div>
+        <input id="file-conf-mut" hidden type="file" accept=".json" multiple>
+        <div id="confStatusMut" style="font-size:10.5px;color:#64748b;line-height:1.5">支持 AlphaFold full_data 与 summary_confidences，可分次上传。</div>
+      </div>
     </div>
   </div>
   <div class="panel open">
     <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>结构叠加</b><span class="arrow">▶</span></div>
     <div class="panel-body">
+      <div class="row"><span>分析模式</span><select id="alignMode"><option value="mutation">WT / Mut 突变比对</option><option value="complex" selected>共同锚蛋白 / 复合物竞争</option></select></div>
       <div class="row"><span>自动 Cα 叠加</span><i id="autoAlign" class="toggle on"></i></div>
-      <div class="row"><span>序列比对辅助（同源蛋白）</span><i id="seqAlign" class="toggle on"></i></div>
-      <div class="row"><span>叠加链</span><select id="alignChain"><option value="">全部链</option></select></div>
-      <button class="btn btn-sm btn-secondary" onclick="runAlignment()" style="margin:6px 0">重新叠加</button>
+      <div class="row"><span>序列比对辅助（允许编号偏移）</span><i id="seqAlign" class="toggle on"></i></div>
+      <div class="row"><span id="refChainLabel">叠加链</span><select id="alignChain"><option value="">请选择参考锚定链</option></select></div>
+      <div class="row complex-only"><span>移动模型锚定链</span><select id="alignChainMut"><option value="">请选择移动锚定链</option></select></div>
+      <div class="complex-only" style="padding:6px;border:1px solid #1e293b;border-radius:7px;background:#111827;margin-top:7px">
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:5px">仅指定区域参与 RMSD 拟合；变换会施加到整个移动复合物</div>
+        <div class="row"><span>参考锚定区</span><span><input id="alignRefStart" type="number" placeholder="起始" style="width:58px"> – <input id="alignRefEnd" type="number" placeholder="末尾" style="width:58px"></span></div>
+        <div class="row"><span>移动锚定区</span><span><input id="alignMutStart" type="number" placeholder="起始" style="width:58px"> – <input id="alignMutEnd" type="number" placeholder="末尾" style="width:58px"></span></div>
+        <div style="font-size:10.5px;color:#64748b;line-height:1.5">两端均留空＝整条锚定链；只填一端＝开放范围。分析特定结构域时填写残基范围，序列比对可处理两模型间的编号偏移。</div>
+      </div>
+      <button class="btn btn-sm btn-secondary" id="runAlignBtn" onclick="runAlignment()" style="margin:6px 0">重新叠加</button>
       <div class="stat-grid" style="margin-top:8px">
-        <div class="stat-card"><div class="num" id="stat-rmsd">—</div><div class="label">Cα RMSD (Å)</div></div>
-        <div class="stat-card"><div class="num" id="stat-mut">0</div><div class="label">突变位点</div></div>
-        <div class="stat-card"><div class="num" id="stat-identity">—</div><div class="label">序列一致性</div></div>
-        <div class="stat-card"><div class="num" id="stat-aligned">—</div><div class="label">比对残基数</div></div>
+        <div class="stat-card"><div class="num" id="stat-rmsd">—</div><div class="label">锚定区 Cα RMSD (Å)</div></div>
+        <div class="stat-card" id="mutationStatCard"><div class="num" id="stat-mut">0</div><div class="label">突变位点</div></div>
+        <div class="stat-card"><div class="num" id="stat-identity">—</div><div class="label">锚定区序列一致性</div></div>
+        <div class="stat-card"><div class="num" id="stat-aligned">—</div><div class="label">拟合残基对数</div></div>
       </div>
     </div>
   </div>
-  <div class="panel open">
+  <div class="panel open complex-only" id="complexAnalysisPanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>界面重合与空间冲突</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="threshold-row"><span class="tname">锚链界面距离 ≤</span><input class="tval" id="complexIfaceDist" type="number" step="0.5" value="5.0"><span class="tunit">Å</span></div>
+      <div class="threshold-row"><span class="tname">伙伴原子冲突距离 &lt;</span><input class="tval" id="complexClashDist" type="number" step="0.1" value="2.2"><span class="tunit">Å</span></div>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="num" id="statSharedIface">—</div><div class="label">共享锚链界面残基</div></div>
+        <div class="stat-card"><div class="num" id="statClashes">—</div><div class="label">跨复合物冲突原子对</div></div>
+      </div>
+      <div id="complexSummary" class="criteria" style="border-left-color:#f59e0b">载入两份复合物并完成锚定区叠加后，自动比较锚定蛋白界面及伙伴链空间冲突。</div>
+      <div id="confidenceSummary" class="criteria" style="border-left-color:#38bdf8">可选：分别上传两套模型的置信度 JSON，以补充整体 ipTM、实际接触界面 PAE 和共享界面接触 PAE。</div>
+      <div id="complexInterpretation" class="criteria" style="border-left-color:#22c55e">完成叠合后生成简短解读与结论。</div>
+      <div id="sharedIfaceList" style="max-height:145px;overflow:auto;margin-top:7px"></div>
+      <div id="clashList" style="max-height:180px;overflow:auto;margin-top:7px"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn btn-sm btn-secondary" onclick="alignSetComplexHighlight('shared')">高亮共享界面</button>
+        <button class="btn btn-sm btn-secondary" onclick="alignSetComplexHighlight('clashes')">高亮冲突位置</button>
+        <button class="btn btn-sm btn-secondary" onclick="alignSetComplexHighlight('')">清除</button>
+      </div>
+      <button class="btn btn-sm btn-secondary" onclick="exportComplexAlignmentReport()">导出叠合分析报告</button>
+    </div>
+  </div>
+  <div class="panel open" id="mutationPanel">
     <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>突变识别</b><span class="arrow">▶</span></div>
     <div class="panel-body">
       <div class="row"><span>识别模式</span><select id="mutMode"><option value="auto">自动比对</option><option value="manual">手动输入</option></select></div>
@@ -416,7 +461,7 @@ input[type="text"]{width:100%}
         <input id="mutInput" type="text" placeholder="例: A:156:Glu→Lys" style="font-size:11px">
         <button class="btn btn-sm btn-secondary" onclick="parseManualMut()" style="margin-top:4px">解析</button>
       </div>
-      <button class="btn btn-warn" onclick="detectMutations()" style="margin-top:8px">识别突变位点</button>
+      <button class="btn btn-warn" onclick="detectAlignMutations()" style="margin-top:8px">识别突变位点</button>
       <div id="mutList" style="margin-top:8px;max-height:160px;overflow-y:auto"></div>
     </div>
   </div>
@@ -424,11 +469,12 @@ input[type="text"]{width:100%}
     <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>显示选项</b><span class="arrow">▶</span></div>
     <div class="panel-body">
       <div class="row"><span>背景</span><select id="bg-align"><option value="black">黑色</option><option value="white">白色</option><option value="#070d18">深蓝</option></select></div>
-      <div class="row"><span>显示突变标签</span><i id="mutLabel" class="toggle on"></i></div>
-      <div class="row"><span>显示位移虚线</span><i id="mutLine" class="toggle on"></i></div>
+      <div class="row mutation-only"><span>显示突变标签</span><i id="mutLabel" class="toggle on"></i></div>
+      <div class="row mutation-only"><span>显示位移虚线</span><i id="mutLine" class="toggle on"></i></div>
+      <div class="row complex-only"><span>复合物按链着色</span><i id="chainColorComplex" class="toggle on"></i></div>
       <div class="row"><span>显示全部残基标签（大结构较慢）</span><i id="label-align" class="toggle"></i></div>
       <div class="row"><span>标签字号</span><input id="lsize-align" type="range" min="9" max="18" step="1" value="11"></div>
-      <div class="row"><span>并排对比（WT | Mut 同步视角）</span><i id="sideBySide" class="toggle"></i></div>
+      <div class="row"><span>并排对比（参考 | 移动同步视角）</span><i id="sideBySide" class="toggle"></i></div>
       <div class="row"><span>显示分子表面</span><i id="surf-align" class="toggle"></i></div>
       <div class="row"><span>表面类型</span><select id="stype-align"><option value="VWS">vdW 表面</option><option value="SAS">溶剂可及 (SAS)</option><option value="SES">溶剂排除 (SES)</option></select></div>
       <div class="row"><span>表面透明度</span><input id="sop-align" type="range" min="0.1" max="1" step="0.05" value="0.55"></div>
@@ -799,7 +845,11 @@ function kabschCore(pairs, getA, getB, maxIter=5, cutoff=3.0){
 
 // 共享 3Dmol viewer
 let viewer3d;
-function initViewer(){ if(!window.$3Dmol){alert('3Dmol.js 加载失败');return;} viewer3d=$3Dmol.createViewer('viewer',{backgroundColor:'black',antialias:true}); }
+function initViewer(){
+  if(!window.$3Dmol){alert('3Dmol.js 加载失败，请确认 3Dmol-min.js 与本页面位于同一目录');return}
+  try{viewer3d=$3Dmol.createViewer('viewer',{backgroundColor:'black',antialias:true})}
+  catch(e){const h=$('hint');if(h){h.style.display='grid';h.innerHTML='3D 视图初始化失败：请使用支持 WebGL 的现代浏览器，并开启硬件加速'}throw e}
+}
 initViewer();
 
 // 全局当前标签
@@ -1985,6 +2035,31 @@ let alignCumRT=null, alignDataVer=0;
 let alignViewerWT=null, alignViewerMut=null, alignSideSyncGuard=false;
 let alignSideDataVer=-1, alignSurfKey='', alignSideSurfKey='';
 let alignDrawKey='';
+let alignMutChains=[],alignNameWT='',alignNameMut='';
+let alignChainInfoWT={},alignChainInfoMut={},alignAliasesWT={},alignAliasesMut={};
+let alignSharedInterfaces=[],alignRefOnlyInterfaces=[],alignMutOnlyInterfaces=[],alignClashes=[];
+let alignComplexHighlight='',alignComplexAnalyzed=false;
+let alignConfWT=null,alignConfMut=null,alignComplexConfidence=null;
+let alignRefContacts=[],alignMobContacts=[];
+function alignEmptyConfidence(){return{files:[],sources:{},pae:null,maxPae:null,iptm:null,ptm:null,rankingScore:null,chainPairIptm:null,chainPairPaeMin:null,tokenChainIds:null,tokenResIds:null,atomChainIds:null,hasClash:null,warnings:[]}}
+function isComplexMode(){return $('alignMode')&&$('alignMode').value==='complex'}
+function alignResetComplexAnalysis(){alignSharedInterfaces=[];alignRefOnlyInterfaces=[];alignMutOnlyInterfaces=[];alignClashes=[];alignRefContacts=[];alignMobContacts=[];alignComplexConfidence=null;alignComplexAnalyzed=false;alignComplexHighlight='';if($('statSharedIface'))$('statSharedIface').textContent='—';if($('statClashes'))$('statClashes').textContent='—';if($('confidenceSummary'))$('confidenceSummary').textContent='可选：分别上传两套模型的置信度 JSON，以补充整体 ipTM、实际接触界面 PAE 和共享界面接触 PAE。';if($('complexInterpretation'))$('complexInterpretation').textContent='完成叠合后生成简短解读与结论。';alignRenderConfidenceStatuses()}
+function alignUpdateModeUI(){
+  const complex=isComplexMode();
+  document.querySelectorAll('#tab-align .complex-only').forEach(el=>el.style.display=complex?'':'none');
+  document.querySelectorAll('#tab-align .mutation-only').forEach(el=>el.style.display=complex?'none':'');
+  if($('mutationPanel'))$('mutationPanel').style.display=complex?'none':'';
+  if($('mutationStatCard'))$('mutationStatCard').style.display=complex?'none':'';
+  $('loadRefTitle').textContent=complex?'载入参考复合物（固定）':'载入野生型 (WT)';
+  $('loadMobileTitle').textContent=complex?'载入移动复合物（将被叠合）':'载入突变体 (Mut)';
+  $('refColorLabel').textContent=complex?'参考锚链着色':'WT 着色';
+  $('mobileColorLabel').textContent=complex?'移动锚链着色':'Mut 着色';
+  $('refChainLabel').textContent=complex?'参考模型锚定链':'叠加链';
+  $('runAlignBtn').textContent=complex?'按锚定区叠加并分析':'重新叠加';
+  $('drop-wt').textContent=alignNameWT?(complex?'参考: ':'WT: ')+alignNameWT:(complex?'拖入或点击选择参考复合物':'拖入或点击选择 WT 结构');
+  $('drop-mut').textContent=alignNameMut?(complex?'移动: ':'Mut: ')+alignNameMut:(complex?'拖入或点击选择移动复合物':'拖入或点击选择 Mut 结构');
+  if(complex)alignResetComplexAnalysis();
+}
 // 旋转平移复合：C = B∘A（先应用 A 再应用 B）
 function composeRT(A,B){
   const R=[[0,0,0],[0,0,0],[0,0,0]];
@@ -1999,10 +2074,71 @@ function composeRT(A,B){
 setupDrop('drop-wt','file-wt','WT');
 setupDrop('drop-mut','file-mut','Mut');
 function setupDrop(dropId,fileId,label){$(dropId).onclick=()=>$(fileId).click();$(fileId).onchange=e=>alignLoadFile(e.target.files[0],label);$(dropId).ondragover=e=>e.preventDefault();$(dropId).ondrop=e=>{e.preventDefault();alignLoadFile(e.dataTransfer.files[0],label)}}
+function alignNum(v){return typeof v==='number'&&Number.isFinite(v)?v:null}
+function alignPaeMatrix(v){
+  if(!Array.isArray(v)||!v.length||!Array.isArray(v[0])||!v.length)return null;
+  const n=v.length;
+  for(let i=0;i<n;i++){if(!Array.isArray(v[i])||v[i].length!==n)throw new Error('PAE 必须是方形矩阵');for(let j=0;j<n;j++)if(typeof v[i][j]!=='number'||!Number.isFinite(v[i][j]))throw new Error('PAE 矩阵含非数值或缺失值')}
+  return v;
+}
+function alignMergeConfidence(target,obj,name){
+  if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new Error(name+' 不是有效的 JSON 对象');
+  const rawPae=obj.pae!==undefined?obj.pae:obj.predicted_aligned_error;
+  const recognized=rawPae!==undefined||obj.iptm!==undefined||obj.ipTM!==undefined||obj.interface_predicted_tm_score!==undefined||obj.ptm!==undefined||obj.chain_pair_iptm!==undefined||obj.summary_confidences!==undefined;
+  if(!recognized)throw new Error(name+' 中未识别到 PAE、ipTM 或 pTM 字段');
+  target.files.push(name);
+  const put=(key,value)=>{if(value===undefined||value===null)return;target[key]=value;target.sources[key]=name};
+  if(rawPae!==undefined)put('pae',alignPaeMatrix(rawPae));
+  put('maxPae',alignNum(obj.max_pae!==undefined?obj.max_pae:obj.max_predicted_aligned_error));
+  put('iptm',alignNum(obj.iptm!==undefined?obj.iptm:(obj.ipTM!==undefined?obj.ipTM:obj.interface_predicted_tm_score)));
+  put('ptm',alignNum(obj.ptm));
+  put('rankingScore',alignNum(obj.ranking_score!==undefined?obj.ranking_score:obj.ranking_confidence));
+  put('chainPairIptm',Array.isArray(obj.chain_pair_iptm)?obj.chain_pair_iptm:null);
+  put('chainPairPaeMin',Array.isArray(obj.chain_pair_pae_min)?obj.chain_pair_pae_min:null);
+  put('tokenChainIds',Array.isArray(obj.token_chain_ids)?obj.token_chain_ids:null);
+  put('tokenResIds',Array.isArray(obj.token_res_ids)?obj.token_res_ids:null);
+  put('atomChainIds',Array.isArray(obj.atom_chain_ids)?obj.atom_chain_ids:null);
+  if(typeof obj.has_clash==='boolean')put('hasClash',obj.has_clash);
+}
+async function alignLoadConfidenceFiles(fileList,which){
+  const files=[...fileList];if(!files.length)return;
+  const old=which==='wt'?alignConfWT:alignConfMut;
+  const merged=Object.assign(alignEmptyConfidence(),old||{});
+  merged.files=old?old.files.slice():[];merged.sources=old?Object.assign({},old.sources):{};merged.warnings=old?old.warnings.slice():[];
+  try{
+    showBusy('正在解析置信度 JSON …');await uiTick();
+    for(const f of files){let obj;try{obj=JSON.parse(await f.text())}catch(e){throw new Error(f.name+' JSON 解析失败：'+e.message)}alignMergeConfidence(merged,obj,f.name)}
+    if(which==='wt')alignConfWT=merged;else alignConfMut=merged;
+    $(which==='wt'?'drop-conf-wt':'drop-conf-mut').classList.add('active');
+    alignRenderConfidenceStatuses();
+    if(isComplexMode()&&alignHasAligned)analyzeComplexInterfaces();
+    hideBusy();
+  }catch(e){hideBusy();alert('置信度 JSON 载入失败：'+e.message);console.error(e)}
+}
+function alignSetupConfidenceDrop(which){
+  const drop=$(which==='wt'?'drop-conf-wt':'drop-conf-mut'),input=$(which==='wt'?'file-conf-wt':'file-conf-mut');
+  drop.onclick=()=>input.click();input.onchange=e=>{alignLoadConfidenceFiles(e.target.files,which);e.target.value=''};
+  drop.ondragover=e=>e.preventDefault();drop.ondrop=e=>{e.preventDefault();alignLoadConfidenceFiles(e.dataTransfer.files,which)};
+}
+alignSetupConfidenceDrop('wt');alignSetupConfidenceDrop('mut');
+function alignRenderConfidenceStatuses(){
+  [['wt','confStatusRef',alignConfWT],['mut','confStatusMut',alignConfMut]].forEach(([which,id,c])=>{
+    const el=$(id);if(!el)return;
+    if(!c||!c.files.length){el.style.color='#64748b';el.textContent='支持 AlphaFold full_data 与 summary_confidences，可分次上传。';return}
+    const parts=['已载入 '+c.files.join('、'),'ipTM '+(c.iptm===null?'—':c.iptm.toFixed(3)),c.pae?'PAE '+c.pae.length+'×'+c.pae.length:'PAE —'];
+    const a=alignComplexConfidence&&alignComplexConfidence[which==='wt'?'ref':'mob'];
+    if(a)parts.push(a.mappingNote);
+    el.style.color=a&&a.mappingNote.indexOf('未')>=0?'#f59e0b':'#94a3b8';el.textContent=parts.join('；');
+  });
+}
 ['autoAlign','mutLabel','mutLine','label-align','sideBySide','surf-align'].forEach(id=>{if($(id))$(id).onclick=()=>{$(id).classList.toggle('on');if(currentTab==='align')renderAlign()}});
 if($('seqAlign'))$('seqAlign').onclick=()=>{$('seqAlign').classList.toggle('on');alignMapData=null;if(alignModelWT&&alignModelMut){if(on('autoAlign'))runAlignment();else{detectAlignMutations();if(currentTab==='align')renderAlign()}}};
 const alignDebounced = debounce(()=>{ if(currentTab==='align') renderAlign(); }, 150);
-['bg-align','col-wt','col-mut','op-wt','op-mut','lsize-align','alignChain','mutMode','sop-align','stype-align'].forEach(id=>{if($(id)){$(id).oninput=alignDebounced;$(id).onchange=function(){if(this.id==='mutMode')$('mutManualWrap').style.display=this.value==='manual'?'block':'none';if(currentTab==='align')renderAlign()}}});
+['bg-align','col-wt','col-mut','op-wt','op-mut','lsize-align','alignChain','alignChainMut','mutMode','sop-align','stype-align'].forEach(id=>{if($(id)){$(id).oninput=alignDebounced;$(id).onchange=function(){if(this.id==='mutMode')$('mutManualWrap').style.display=this.value==='manual'?'block':'none';if(currentTab==='align')renderAlign()}}});
+$('alignMode').onchange=()=>{alignUpdateModeUI();if(alignModelWT&&alignModelMut&&on('autoAlign'))runAlignment();else if(currentTab==='align')renderAlign()};
+['alignRefStart','alignRefEnd','alignMutStart','alignMutEnd'].forEach(id=>{$(id).onchange=()=>{if(isComplexMode()&&alignModelWT&&alignModelMut&&on('autoAlign'))runAlignment()}});
+['complexIfaceDist','complexClashDist'].forEach(id=>{$(id).onchange=()=>{if(isComplexMode()&&alignHasAligned)analyzeComplexInterfaces()}});
+if($('chainColorComplex'))$('chainColorComplex').onclick=()=>{$('chainColorComplex').classList.toggle('on');if(currentTab==='align')renderAlign()};
 
 function alignLoadFile(f,label){
   const r=new FileReader();
@@ -2010,23 +2146,56 @@ function alignLoadFile(f,label){
     showBusy('正在解析 '+f.name+' …');await uiTick();
     const isWT=label==='WT';
     const fmt=/cif/i.test(f.name)?'cif':'pdb';
-    if(isWT){alignTextWT=r.result;alignFmtWT=fmt}else{alignTextMut=r.result;alignFmtMut=fmt;alignCumRT=null}
-    alignDataVer++;
+    if(isWT){alignTextWT=r.result;alignFmtWT=fmt;alignNameWT=f.name}else{alignTextMut=r.result;alignFmtMut=fmt;alignNameMut=f.name;alignCumRT=null}
+    alignDataVer++;alignResetComplexAnalysis();alignHasAligned=false;
     if(isWT){if(alignModelWT)viewer3d.removeModel(alignModelWT);alignModelWT=viewer3d.addModel(r.result,fmt,{keepH:true});normalizeHydrogens(alignModelWT)}
     else{if(alignModelMut)viewer3d.removeModel(alignModelMut);alignModelMut=viewer3d.addModel(r.result,fmt,{keepH:true});normalizeHydrogens(alignModelMut)}
     if(!(isWT?alignModelWT:alignModelMut).selectedAtoms({}).length)throw new Error('文件中未解析到任何原子，请确认是有效的 PDB/mmCIF 结构文件');
+    if(isWT){alignConfWT=null;$('drop-conf-wt').classList.remove('active')}else{alignConfMut=null;$('drop-conf-mut').classList.remove('active')}
+    alignRenderConfidenceStatuses();
     $(isWT?'drop-wt':'drop-mut').classList.add('active');
-    $(isWT?'drop-wt':'drop-mut').textContent=(isWT?'WT: ':'Mut: ')+f.name;
+    const prefix=isComplexMode()?(isWT?'参考: ':'移动: '):(isWT?'WT: ':'Mut: ');
+    $(isWT?'drop-wt':'drop-mut').textContent=prefix+f.name;
     const m=isWT?alignModelWT:alignModelMut;const all=m.selectedAtoms({});const newChains=[...new Set(all.filter(a=>!a.hetflag).map(a=>a.chain||'_'))].sort();
-    if(isWT){alignChains=newChains;updateAlignSelect()}
+    if(isWT){alignChains=newChains;alignChainInfoWT=alignGetChainInfo(m);alignAliasesWT={}}else{alignMutChains=newChains;alignChainInfoMut=alignGetChainInfo(m);alignAliasesMut={}}
+    updateAlignSelect();alignRenderChainEditors();
     $('hint').style.display='none';$('floatInfo').style.display='block';
-    if(on('autoAlign')&&alignModelWT&&alignModelMut){showBusy('正在执行 Cα 叠加 …');await uiTick();runAlignment()}else{detectAlignMutations();if(currentTab==='align')renderAlign()}
+    if(on('autoAlign')&&alignModelWT&&alignModelMut){showBusy('正在执行 Cα 叠加 …');await uiTick();runAlignment()}else{if(isComplexMode())alignResetComplexAnalysis();else detectAlignMutations();if(currentTab==='align')renderAlign()}
     if(currentTab==='align'){viewer3d.zoomTo({});viewer3d.zoom(0.8);viewer3d.render()}
     hideBusy();
   }catch(e){hideBusy();alert('解析失败: '+e.message);console.error(e)}};
   r.readAsText(f);
 }
-function updateAlignSelect(){const sel=$('alignChain');sel.innerHTML='<option value="">全部链</option>';alignChains.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent='Chain '+c;sel.appendChild(o)})}
+function alignGetChainInfo(model){
+  const by=alignChainResidues(model),out={};Object.entries(by).forEach(([ch,v])=>out[ch]={length:v.atoms.length});return out;
+}
+function alignChainLabel(which,ch){
+  const info=(which==='wt'?alignChainInfoWT:alignChainInfoMut)[ch],alias=((which==='wt'?alignAliasesWT:alignAliasesMut)[ch]||'').trim();
+  const core='Chain '+ch+(info?' · '+info.length+' aa':'');
+  return alias?alias+'（'+core+'）':core;
+}
+function alignRenderChainEditors(){
+  [['wt',$('chainNamesRef'),alignChains],['mut',$('chainNamesMut'),alignMutChains]].forEach(([which,wrap,chains])=>{
+    wrap.innerHTML='';if(!chains.length)return;
+    const title=document.createElement('div');title.style.cssText='font-size:11px;color:#94a3b8;margin:8px 0 5px';title.textContent='链识别与命名（aa＝模型中可识别的残基数）';wrap.appendChild(title);
+    chains.forEach(ch=>{
+      const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:7px;margin:4px 0';
+      const lab=document.createElement('span');lab.style.cssText='font-size:11px;color:#cbd5e1;white-space:nowrap;min-width:112px';lab.textContent='Chain '+ch+' · '+(((which==='wt'?alignChainInfoWT:alignChainInfoMut)[ch]||{}).length||0)+' aa';
+      const input=document.createElement('input');input.type='text';input.placeholder='设置别名，如 NFR1';input.value=(which==='wt'?alignAliasesWT:alignAliasesMut)[ch]||'';input.style.cssText='flex:1;min-width:0;font-size:11px';
+      input.oninput=()=>{const aliases=which==='wt'?alignAliasesWT:alignAliasesMut;aliases[ch]=input.value.trim();updateAlignSelect();alignUpdateInfo()};
+      row.appendChild(lab);row.appendChild(input);wrap.appendChild(row);
+    });
+  });
+}
+function updateAlignSelect(){
+  const complex=isComplexMode();
+  const sel=$('alignChain'),old=sel.value;sel.innerHTML='<option value="">'+(complex?'请选择参考锚定链':'全部链')+'</option>';
+  alignChains.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=alignChainLabel('wt',c);sel.appendChild(o)});
+  sel.value=alignChains.includes(old)?old:(!complex&&alignChains.includes('')?'':(alignChains.length===1?alignChains[0]:''));
+  const sm=$('alignChainMut'),oldM=sm.value;sm.innerHTML='<option value="">请选择移动锚定链</option>';
+  alignMutChains.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=alignChainLabel('mut',c);sm.appendChild(o)});
+  sm.value=alignMutChains.includes(oldM)?oldM:(alignMutChains.length===1?alignMutChains[0]:'');
+}
 
 // ==================== 序列比对辅助叠加（同源蛋白） ====================
 const AA3TO1={ALA:'A',ARG:'R',ASN:'N',ASP:'D',CYS:'C',GLN:'Q',GLU:'E',GLY:'G',HIS:'H',HID:'H',HIE:'H',HIP:'H',HSD:'H',HSE:'H',HSP:'H',ILE:'I',LEU:'L',LYS:'K',MET:'M',PHE:'F',PRO:'P',SER:'S',THR:'T',TRP:'W',TYR:'Y',VAL:'V',MSE:'M',SEC:'U',PYL:'O',ASX:'B',GLX:'Z',UNK:'X'};
@@ -2086,60 +2255,250 @@ function alignChainResidues(model){
   return byChain;
 }
 let alignMapData=null;
-// 基于序列比对的残基配对：链间全组合比对，按归一化得分贪心匹配链，再按比对结果配对 Cα
-function alignBuildMapping(){
-  const chainFilter=$('alignChain').value;
+function alignDomainRange(which){
+  if(!isComplexMode())return null;
+  const sv=$(which==='wt'?'alignRefStart':'alignMutStart').value.trim(),ev=$(which==='wt'?'alignRefEnd':'alignMutEnd').value.trim();
+  if(!sv&&!ev)return null; // 均留空：使用整条锚定链
+  const s=sv?parseInt(sv,10):1,e=ev?parseInt(ev,10):Number.MAX_SAFE_INTEGER;
+  if(!Number.isFinite(s)||!Number.isFinite(e)||s<1||e<1)return false;
+  return[Math.min(s,e),Math.max(s,e)];
+}
+function alignRangeText(which){
+  const s=$(which==='wt'?'alignRefStart':'alignMutStart').value.trim(),e=$(which==='wt'?'alignRefEnd':'alignMutEnd').value.trim();
+  return !s&&!e?'整条锚定链':(s||'起始')+'–'+(e||'末尾');
+}
+function alignInDomain(a,which){const r=alignDomainRange(which);return !r||r===false||(a.resi>=r[0]&&a.resi<=r[1])}
+// 基于序列比对的残基配对。复合物模式只配对用户指定的两条锚链；fullAnchor=true 时映射整条锚链，供界面比较使用。
+function alignBuildMapping(fullAnchor=false){
+  const complex=isComplexMode(),chainFilter=$('alignChain').value;
+  const mobileFilter=complex?$('alignChainMut').value:'';
   const wtBy=alignChainResidues(alignModelWT),mutBy=alignChainResidues(alignModelMut);
-  const wtChains=Object.keys(wtBy).filter(c=>!chainFilter||c===chainFilter),mutChains=Object.keys(mutBy);
+  const wtChains=Object.keys(wtBy).filter(c=>!chainFilter||c===chainFilter),mutChains=Object.keys(mutBy).filter(c=>!mobileFilter||c===mobileFilter);
   const cand=[];
-  wtChains.forEach(wc=>{const ws=wtBy[wc].atoms.map(a=>AA3TO1[(a.resn||'').toUpperCase()]||'X').join('');
-    mutChains.forEach(mc=>{const ms=mutBy[mc].atoms.map(a=>AA3TO1[(a.resn||'').toUpperCase()]||'X').join('');
+  wtChains.forEach(wc=>{const wa0=wtBy[wc].atoms,wa=fullAnchor?wa0:wa0.filter(a=>alignInDomain(a,'wt'));const ws=wa.map(a=>AA3TO1[(a.resn||'').toUpperCase()]||'X').join('');
+    mutChains.forEach(mc=>{const ma0=mutBy[mc].atoms,ma=fullAnchor?ma0:ma0.filter(a=>alignInDomain(a,'mut'));const ms=ma.map(a=>AA3TO1[(a.resn||'').toUpperCase()]||'X').join('');
       if(!ws.length||!ms.length)return;
       const r=nwAlign(ws,ms);
-      cand.push({wc,mc,score:r.score/Math.min(ws.length,ms.length),aln:r,ws,ms});
+      cand.push({wc,mc,score:r.score/Math.min(ws.length,ms.length),aln:r,ws,ms,wa,ma});
     })});
   cand.sort((a,b)=>b.score-a.score);
   const usedW=new Set(),usedM=new Set(),pairs=[],subs=[];let nIdent=0,nAligned=0;
   cand.forEach(c=>{
     if(usedW.has(c.wc)||usedM.has(c.mc))return;
-    if(c.score<0.5)return; // 无同源信号
+    if(c.score<0.5)return;
     usedW.add(c.wc);usedM.add(c.mc);
-    const wa=wtBy[c.wc].atoms,ma=mutBy[c.mc].atoms;
     c.aln.pairs.forEach(([i,j])=>{
       nAligned++;if(c.ws[i]===c.ms[j])nIdent++;
-      const pair={wt:wa[i],mut:ma[j]};pairs.push(pair);
-      if((wa[i].resn||'').toUpperCase()!==(ma[j].resn||'').toUpperCase())subs.push(pair);
+      const pair={wt:c.wa[i],mut:c.ma[j]};pairs.push(pair);
+      if((c.wa[i].resn||'').toUpperCase()!==(c.ma[j].resn||'').toUpperCase())subs.push(pair);
     });
   });
   return{pairs,subs,nIdent,nAligned};
 }
+function alignRestoreMobileOriginal(){
+  if(!alignTextMut)return;
+  if(alignModelMut)viewer3d.removeModel(alignModelMut);
+  alignModelMut=viewer3d.addModel(alignTextMut,alignFmtMut,{keepH:true});normalizeHydrogens(alignModelMut);alignCumRT=null;
+}
 
 function runAlignment(){
-  if(!alignModelWT||!alignModelMut){alert('请先载入 WT 和 Mut 结构');return}
-  alignHasAligned=false;alignMapData=null;
+  if(!alignModelWT||!alignModelMut){alert('请先载入两份结构');return}
+  const complex=isComplexMode();
+  if(complex&&(!$('alignChain').value||!$('alignChainMut').value)){alert('复合物模式下，请分别选择两份模型中的共同锚定链');return}
+  if(complex&&(alignDomainRange('wt')===false||alignDomainRange('mut')===false)){alert('请输入有效的锚定区残基编号，或将起止两端均留空以使用整条链');return}
+  // 每次均从移动模型原始坐标重算，避免重复点击造成变换累计。
+  alignRestoreMobileOriginal();
+  alignHasAligned=false;alignMapData=null;alignResetComplexAnalysis();
   let pairs;
   if(on('seqAlign')){
     alignMapData=alignBuildMapping();pairs=alignMapData.pairs;
-    if(pairs.length<3){alert('序列比对后匹配 Cα 不足 3 个，无法叠加。可尝试关闭"序列比对辅助"改用编号匹配');return}
+    if(pairs.length<3){alert(complex?'指定锚定区内经序列比对匹配的 Cα 不足 3 个，请检查链和残基范围':'序列比对后匹配 Cα 不足 3 个，无法叠加。可尝试关闭"序列比对辅助"改用编号匹配');return}
   }else{
-    const chainFilter=$('alignChain').value;
-    const getCA=(m)=>{let atoms=m.selectedAtoms({}).filter(a=>!a.hetflag&&(a.atom||'').trim()==='CA');if(chainFilter)atoms=atoms.filter(a=>(a.chain||'_')===chainFilter);return atoms};
-    const wtCA=getCA(alignModelWT),mutCA=getCA(alignModelMut);
-    const wtMap=new Map();wtCA.forEach(a=>{const k=(a.chain||'_')+'|'+a.resi;if(!wtMap.has(k))wtMap.set(k,a)});
-    const mutMap=new Map();mutCA.forEach(a=>{const k=(a.chain||'_')+'|'+a.resi;if(!mutMap.has(k))mutMap.set(k,a)});
+    const chainFilter=$('alignChain').value,mobileFilter=complex?$('alignChainMut').value:'';
+    const getCA=(m,ch,which)=>m.selectedAtoms({}).filter(a=>!a.hetflag&&(a.atom||'').trim()==='CA'&&(!ch||(a.chain||'_')===ch)&&alignInDomain(a,which));
+    const wtCA=getCA(alignModelWT,chainFilter,'wt'),mutCA=getCA(alignModelMut,mobileFilter,'mut');
+    const wtMap=new Map(),mutMap=new Map();
+    wtCA.forEach(a=>{const k=complex?String(a.resi):(a.chain||'_')+'|'+a.resi;if(!wtMap.has(k))wtMap.set(k,a)});
+    mutCA.forEach(a=>{const k=complex?String(a.resi):(a.chain||'_')+'|'+a.resi;if(!mutMap.has(k))mutMap.set(k,a)});
     pairs=[];wtMap.forEach((a,k)=>{if(mutMap.has(k))pairs.push({wt:a,mut:mutMap.get(k)})});
-    if(pairs.length<3){alert('匹配 Cα 原子不足 3 个，无法叠加。若两份结构编号不一致，可开启"序列比对辅助"');return}
+    if(pairs.length<3){alert(complex?'指定锚定区内同编号 Cα 不足 3 个；若编号有偏移，请开启序列比对辅助':'匹配 Cα 原子不足 3 个，无法叠加。若两份结构编号不一致，可开启"序列比对辅助"');return}
   }
-  // 把 Mut 叠加到 WT 上（getA=Mut, getB=WT），迭代剔除离群对得到核心叠加
   const fit=kabschCore(pairs,p=>pos(p.mut),p=>pos(p.wt));
   const{R,t}=fit;
   if(![R[0][0],R[1][1],R[2][2],t.x,t.y,t.z].every(isFinite)){alert('叠加计算失败：坐标数据异常（含 NaN/Infinity），请检查输入文件');return}
   const mutAll=alignModelMut.selectedAtoms({});mutAll.forEach(a=>{const v=applyRT(pos(a),R,t);a.x=v.x;a.y=v.y;a.z=v.z});
-  alignCumRT=alignCumRT?composeRT(alignCumRT,{R,t}):{R,t};alignDataVer++;
+  alignCumRT={R,t};alignDataVer++;
   let sAll=0;pairs.forEach(p=>{sAll+=dist(pos(p.mut),pos(p.wt))**2});
   alignCoreRmsd=fit.rmsd;alignCorePairs=fit.core;alignAllRmsd=Math.sqrt(sAll/pairs.length);alignPairCount=pairs.length;
   $('stat-rmsd').textContent=fit.rmsd.toFixed(3);
-  alignHasAligned=true;detectAlignMutations();if(currentTab==='align')renderAlign();
+  $('stat-identity').textContent=alignMapData&&alignMapData.nAligned?(100*alignMapData.nIdent/alignMapData.nAligned).toFixed(1)+'%':'—';
+  $('stat-aligned').textContent=alignMapData?alignMapData.nAligned:pairs.length;
+  alignHasAligned=true;
+  if(complex)analyzeComplexInterfaces();else detectAlignMutations();
+  if(currentTab==='align')renderAlign();
+}
+function alignResKey(a){return String(a.resi)+'|'+(a.resc||'')}
+function alignProteinAtoms(model,chain){return model?model.selectedAtoms({}).filter(a=>!a.hetflag&&isHeavy(a)&&(!chain||(a.chain||'_')===chain)):[]}
+function alignInterfaceSet(anchorAtoms,partnerAtoms,cutoff){
+  const set=new Set();neighborPairs(anchorAtoms,partnerAtoms,cutoff).forEach(([a])=>set.add(alignResKey(a)));return set;
+}
+function alignContactResiduePairs(anchorAtoms,partnerAtoms,cutoff){
+  const byRes=new Map();
+  neighborPairs(anchorAtoms,partnerAtoms,cutoff).forEach(([a,b,d])=>{
+    const k=(a.chain||'_')+':'+alignResKey(a)+'|'+(b.chain||'_')+':'+alignResKey(b);
+    if(!byRes.has(k)||d<byRes.get(k).d)byRes.set(k,{a,b,d});
+  });
+  return[...byRes.values()];
+}
+function alignConfAtomKey(a){return(a.chain||'_')+'|'+alignResKey(a)}
+function alignConfidenceResidueMap(model,conf){
+  const residues=[],seen=new Set();
+  if(model)model.selectedAtoms({}).filter(a=>!a.hetflag&&(a.atom||'').trim()==='CA').forEach(a=>{const k=alignConfAtomKey(a);if(!seen.has(k)){seen.add(k);residues.push(a)}});
+  const map=new Map(),empty={map,residues,mode:'none',note:'未上传置信度 JSON'};
+  if(!conf||!conf.files.length)return empty;
+  if(!conf.pae)return{map,residues,mode:'none',note:'JSON 未提供 PAE 矩阵'};
+  const n=conf.pae.length,exact=conf.tokenChainIds&&conf.tokenResIds&&conf.tokenChainIds.length===n&&conf.tokenResIds.length===n;
+  if(exact){
+    const tokens=new Map();for(let i=0;i<n;i++)tokens.set(String(conf.tokenChainIds[i])+'|'+String(conf.tokenResIds[i]),i);
+    residues.forEach(a=>{const i=tokens.get((a.chain||'_')+'|'+String(a.resi));if(i!==undefined)map.set(alignConfAtomKey(a),i)});
+    const note=map.size?'按链/残基编号匹配 '+map.size+'/'+residues.length+' 个残基':'PAE 与结构链/残基编号未匹配，未按顺序强行对应';
+    return{map,residues,mode:'exact',note};
+  }
+  if(residues.length===n){residues.forEach((a,i)=>map.set(alignConfAtomKey(a),i));return{map,residues,mode:'order',note:'PAE 无 token 元数据；矩阵大小与蛋白残基数一致，按模型残基顺序对应 '+n+' 个残基'}}
+  return{map,residues,mode:'none',note:'PAE '+n+'×'+n+' 与结构蛋白残基数 '+residues.length+' 不一致，且缺少 token 链/编号元数据，未进行界面映射'};
+}
+function alignPaeStats(contacts,conf,mapping){
+  if(!conf||!conf.pae||!mapping||!mapping.map.size)return null;
+  const vals=[];
+  contacts.forEach(c=>{
+    const i=mapping.map.get(alignConfAtomKey(c.a)),j=mapping.map.get(alignConfAtomKey(c.b));
+    if(i===undefined||j===undefined||!conf.pae[i]||!conf.pae[j])return;
+    const x=conf.pae[i][j],y=conf.pae[j][i];if(Number.isFinite(x)&&Number.isFinite(y))vals.push((x+y)/2);
+  });
+  if(!vals.length)return{n:contacts.length,mapped:0,mean:null,median:null,low10:null,usable:false};
+  const sorted=vals.slice().sort((a,b)=>a-b),mean=vals.reduce((a,b)=>a+b,0)/vals.length,mid=Math.floor(sorted.length/2),median=sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+  const mapped=vals.length,coverage=contacts.length?mapped/contacts.length:0;
+  return{n:contacts.length,mapped,mean,median,low10:vals.filter(v=>v<=10).length/mapped,coverage,usable:coverage>=.8};
+}
+function alignConfidenceChainOrder(model,conf){
+  const ids=conf&&(conf.tokenChainIds||conf.atomChainIds),out=[],seen=new Set();
+  if(ids)ids.forEach(c=>{c=String(c);if(!seen.has(c)){seen.add(c);out.push(c)}});
+  if(!out.length&&model)model.selectedAtoms({}).filter(a=>!a.hetflag&&(a.atom||'').trim()==='CA').forEach(a=>{const c=a.chain||'_';if(!seen.has(c)){seen.add(c);out.push(c)}});
+  return out;
+}
+function alignChainPairMetric(matrix,c1,c2,order){
+  if(!Array.isArray(matrix))return null;
+  const i=order.indexOf(c1),j=order.indexOf(c2);if(i<0||j<0||!Array.isArray(matrix[i])||!Array.isArray(matrix[j]))return null;
+  const a=alignNum(matrix[i][j]),b=alignNum(matrix[j][i]);if(a===null&&b===null)return null;return a===null?b:b===null?a:(a+b)/2;
+}
+function alignAnalyzeOneConfidence(model,conf,anchorChain,contacts,sharedKeys){
+  const mapping=alignConfidenceResidueMap(model,conf),order=alignConfidenceChainOrder(model,conf||alignEmptyConfidence());
+  const sharedContacts=contacts.filter(c=>sharedKeys.has(alignResKey(c.a))),chains=[],byChain=new Map();
+  contacts.forEach(c=>{const ch=c.b.chain||'_';if(!byChain.has(ch))byChain.set(ch,[]);byChain.get(ch).push(c)});
+  byChain.forEach((items,ch)=>{const shared=items.filter(c=>sharedKeys.has(alignResKey(c.a)));chains.push({chain:ch,contacts:items.length,pae:alignPaeStats(items,conf,mapping),sharedPae:alignPaeStats(shared,conf,mapping),iptm:conf?alignChainPairMetric(conf.chainPairIptm,anchorChain,ch,order):null,paeMin:conf?alignChainPairMetric(conf.chainPairPaeMin,anchorChain,ch,order):null})});
+  return{conf,mapping,mappingNote:mapping.note,interfacePae:alignPaeStats(contacts,conf,mapping),sharedPae:alignPaeStats(sharedContacts,conf,mapping),sharedContactCount:sharedContacts.length,chains};
+}
+function alignPaeText(s){
+  if(!s)return'—';if(!s.n)return'无接触';if(!s.mapped)return'未匹配（0/'+s.n+' 接触）';
+  return s.mean.toFixed(2)+' Å；中位数 '+s.median.toFixed(2)+' Å；≤10 Å '+(100*s.low10).toFixed(0)+'%；匹配 '+s.mapped+'/'+s.n;
+}
+function analyzeComplexInterfaces(){
+  if(!isComplexMode()||!alignHasAligned||!alignModelWT||!alignModelMut)return;
+  const rc=$('alignChain').value,mc=$('alignChainMut').value;
+  const refAnchor=alignProteinAtoms(alignModelWT,rc),mobAnchor=alignProteinAtoms(alignModelMut,mc);
+  const refPartners=alignProteinAtoms(alignModelWT).filter(a=>(a.chain||'_')!==rc),mobPartners=alignProteinAtoms(alignModelMut).filter(a=>(a.chain||'_')!==mc);
+  if(!refPartners.length||!mobPartners.length){alert('每个模型除锚定链外，还需要至少一条伙伴蛋白链');return}
+  const cutoff=Math.max(1,num('complexIfaceDist',5)),clashCutoff=Math.max(.5,num('complexClashDist',2.2));
+  alignRefContacts=alignContactResiduePairs(refAnchor,refPartners,cutoff);alignMobContacts=alignContactResiduePairs(mobAnchor,mobPartners,cutoff);
+  const refSet=new Set(alignRefContacts.map(c=>alignResKey(c.a))),mobSet=new Set(alignMobContacts.map(c=>alignResKey(c.a)));
+  const fullMap=alignBuildMapping(true);
+  alignSharedInterfaces=[];alignRefOnlyInterfaces=[];alignMutOnlyInterfaces=[];
+  fullMap.pairs.forEach(p=>{
+    const rw=refSet.has(alignResKey(p.wt)),mw=mobSet.has(alignResKey(p.mut));
+    if(rw&&mw)alignSharedInterfaces.push(p);else if(rw)alignRefOnlyInterfaces.push(p);else if(mw)alignMutOnlyInterfaces.push(p);
+  });
+  const rawClashes=neighborPairs(refPartners,mobPartners,clashCutoff),byRes=new Map();
+  rawClashes.forEach(([a,b,d])=>{
+    const k=(a.chain||'_')+':'+a.resi+'|'+(b.chain||'_')+':'+b.resi;
+    if(!byRes.has(k)||d<byRes.get(k).d)byRes.set(k,{a,b,d});
+  });
+  alignClashes=[...byRes.values()].sort((x,y)=>x.d-y.d);alignComplexAnalyzed=true;alignDataVer++;
+  const refSharedKeys=new Set(alignSharedInterfaces.map(p=>alignResKey(p.wt))),mobSharedKeys=new Set(alignSharedInterfaces.map(p=>alignResKey(p.mut)));
+  alignComplexConfidence={ref:alignAnalyzeOneConfidence(alignModelWT,alignConfWT,rc,alignRefContacts,refSharedKeys),mob:alignAnalyzeOneConfidence(alignModelMut,alignConfMut,mc,alignMobContacts,mobSharedKeys)};
+  alignRenderConfidenceStatuses();
+  $('statSharedIface').textContent=alignSharedInterfaces.length;$('statClashes').textContent=rawClashes.length;
+  const minD=alignClashes.length?alignClashes[0].d.toFixed(2)+' Å':'—';
+  $('complexSummary').innerHTML='参考界面 <b>'+refSet.size+'</b> 残基；移动界面 <b>'+mobSet.size+'</b> 残基；序列对应后共享 <b>'+alignSharedInterfaces.length+'</b> 个。伙伴链间发现 <b>'+rawClashes.length+'</b> 对过近原子（'+alignClashes.length+' 对残基），最近距离 <b>'+minD+'</b>。<br><span style="color:#94a3b8">共享界面提示潜在竞争位点；空间冲突只说明当前叠合姿势不能原样共存，不单独证明真实竞争或解离。</span>';
+  $('confidenceSummary').innerHTML='<b>参考：</b>ipTM '+(alignConfWT&&alignConfWT.iptm!==null?alignConfWT.iptm.toFixed(3):'—')+'；全部接触 PAE '+alignPaeText(alignComplexConfidence.ref.interfacePae)+'<br><b>共享接触 PAE：</b>'+alignPaeText(alignComplexConfidence.ref.sharedPae)+'<br><b>移动：</b>ipTM '+(alignConfMut&&alignConfMut.iptm!==null?alignConfMut.iptm.toFixed(3):'—')+'；全部接触 PAE '+alignPaeText(alignComplexConfidence.mob.interfacePae)+'<br><b>共享接触 PAE：</b>'+alignPaeText(alignComplexConfidence.mob.sharedPae)+'<br><span style="color:#64748b">PAE 为每个残基接触对双向数值的均值；共享接触指锚链残基属于上述共享集合的接触。较低 PAE 支持相对定位，但不证明结合。</span>';
+  alignRenderComplexInterpretation();
+  const shared=$('sharedIfaceList');
+  shared.innerHTML=alignSharedInterfaces.length?'<div style="font-size:11px;color:#facc15;margin:4px 0">共享界面（参考编号 ↔ 移动编号，点击查看）</div>'+alignSharedInterfaces.slice(0,100).map((p,i)=>'<div class="diff-row both" onclick="alignFocusShared('+i+')"><span>'+(p.wt.resn||'')+p.wt.resi+' ↔ '+(p.mut.resn||'')+p.mut.resi+'</span></div>').join(''):'';
+  const clash=$('clashList');
+  clash.innerHTML=alignClashes.length?'<div style="font-size:11px;color:#f87171;margin:4px 0">最近跨复合物冲突（参考伙伴 ↔ 移动伙伴）</div>'+alignClashes.slice(0,60).map((c,i)=>'<div class="diff-row lost" onclick="alignFocusClash('+i+')"><span style="display:flex;align-items:center;gap:6px;width:100%"><span>'+(c.a.chain||'_')+':'+(c.a.resn||'')+c.a.resi+' ↔ '+(c.b.chain||'_')+':'+(c.b.resn||'')+c.b.resi+'</span><span style="margin-left:auto;color:#f87171;white-space:nowrap">'+c.d.toFixed(2)+' Å</span></span></div>').join(''):'';
+  if(currentTab==='align')renderAlign();
+}
+function alignBuildComplexInterpretation(){
+  const out=[],rmsd=alignCoreRmsd;
+  out.push('锚定区核心 RMSD 为 '+(rmsd===null?'—':rmsd.toFixed(3))+' Å，共 '+alignPairCount+' 个拟合残基对；'+(rmsd===null?'':rmsd<=2?'锚定区整体叠合较好，但该数值不验证两套互作姿势。':rmsd<=4?'整体叠合尚可，界面解释需留意局部偏差。':'叠合偏差较大，不宜直接比较精细界面。'));
+  out.push(alignSharedInterfaces.length?'序列对应后发现 '+alignSharedInterfaces.length+' 个共享锚链界面残基，提示两套伙伴可能使用部分重叠的多点结合表面。':'未检测到共享锚链界面残基，当前距离阈值下不支持界面足迹重叠。');
+  out.push(alignClashes.length?'伙伴链间有 '+alignClashes.length+' 对冲突残基，最近 '+(alignClashes[0].d.toFixed(3))+' Å；说明当前姿势不能原样共存，但也可能包含模型摆放或拓扑误差。':'当前阈值下未发现伙伴链冲突；这不等于两套复合物能够真实共存。');
+  const r=alignComplexConfidence&&alignComplexConfidence.ref,m=alignComplexConfidence&&alignComplexConfidence.mob;
+  if(r&&r.conf&&r.conf.files.length)out.push('参考模型：ipTM '+(r.conf.iptm===null?'—':r.conf.iptm.toFixed(3))+'；共享接触 PAE '+alignPaeText(r.sharedPae)+'。');
+  if(m&&m.conf&&m.conf.files.length)out.push('移动模型：ipTM '+(m.conf.iptm===null?'—':m.conf.iptm.toFixed(3))+'；共享接触 PAE '+alignPaeText(m.sharedPae)+'。');
+  if((!r||!r.conf||!r.conf.files.length)&&(!m||!m.conf||!m.conf.files.length))out.push('尚未上传置信度 JSON；当前只有几何比较，无法评估这些预测界面的相对定位置信度。');
+  return out;
+}
+function alignBuildComplexConclusion(){
+  const r=alignComplexConfidence&&alignComplexConfidence.ref,m=alignComplexConfidence&&alignComplexConfidence.mob;
+  if(!alignSharedInterfaces.length&&!alignClashes.length)return'当前结果未提供明显的共享界面或空间冲突线索，不足以提出几何竞争假说。';
+  const base=alignSharedInterfaces.length&&alignClashes.length?'共享接触与空间不兼容共同构成值得检验的竞争线索。':alignSharedInterfaces.length?'共享接触提示潜在界面重叠，但缺少伙伴链空间冲突的旁证。':'伙伴链存在空间冲突，但未发现共享锚链界面，需优先排查整体摆放误差。';
+  const rs=r&&r.sharedPae,ms=m&&m.sharedPae,both=rs&&ms&&rs.usable&&ms.usable&&rs.mean!==null&&ms.mean!==null;
+  if(both){
+    if(rs.mean<=10&&ms.mean<=10)return base+' 两套共享接触的双向平均 PAE 均 ≤10 Å，局部相对定位获得较强支持，可优先开展竞争实验；仍不能据此认定真实置换、完全解离或核转位。';
+    if(rs.mean>20||ms.mean>20)return base+' 但至少一套共享接触 PAE >20 Å，相对摆放不确定性较高，现阶段不宜作强竞争结论，应先复核模型和界面。';
+    return base+' 两套共享接触 PAE 处于中间或不一致范围，竞争假说可保留，但需结合拓扑、链对指标和实验验证。';
+  }
+  const anyPae=(r&&r.conf&&r.conf.pae)||(m&&m.conf&&m.conf.pae);
+  if(anyPae)return base+' PAE 尚未在两套共享接触上均获得充分匹配，因此置信度证据不完整；请勿仅凭 ipTM 或几何冲突认定竞争。';
+  return base+' 由于缺少两套共享界面的可匹配 PAE，该结论仍仅是结构几何层面的假说；整体 ipTM 即使存在也不能替代局部界面证据，更不能作为实验互作或真实置换证据。';
+}
+function alignRenderComplexInterpretation(){
+  if(!$('complexInterpretation'))return;
+  $('complexInterpretation').innerHTML='<b>简短解读</b><br>'+alignBuildComplexInterpretation().map(s=>'• '+s).join('<br>')+'<br><b>结论：</b>'+alignBuildComplexConclusion();
+}
+function alignConfidenceReportLines(label,a){
+  const lines=['',label+'：'];
+  if(!a||!a.conf||!a.conf.files.length){lines.push('  未上传置信度 JSON');return lines}
+  const c=a.conf;lines.push('  文件: '+c.files.join('；'));
+  lines.push('  ipTM: '+(c.iptm===null?'—':c.iptm.toFixed(4))+'；pTM: '+(c.ptm===null?'—':c.ptm.toFixed(4))+'；ranking score: '+(c.rankingScore===null?'—':c.rankingScore.toFixed(4))+'；max PAE: '+(c.maxPae===null?'—':c.maxPae.toFixed(3)+' Å'));
+  if(c.hasClash!==null)lines.push('  AlphaFold has_clash: '+c.hasClash);
+  lines.push('  PAE 对应: '+a.mappingNote);
+  lines.push('  全部锚链—伙伴接触 PAE: '+alignPaeText(a.interfacePae));
+  lines.push('  共享界面残基涉及的接触 PAE: '+alignPaeText(a.sharedPae));
+  a.chains.forEach(ch=>lines.push('  锚链 ↔ Chain '+ch.chain+'：'+ch.contacts+' 对接触；链对 ipTM（双向均值）: '+(ch.iptm===null?'—':ch.iptm.toFixed(4))+'；chain_pair_pae_min（双向均值）: '+(ch.paeMin===null?'—':ch.paeMin.toFixed(3)+' Å')+'；界面 PAE: '+alignPaeText(ch.pae)+'；共享接触 PAE: '+alignPaeText(ch.sharedPae)));
+  return lines;
+}
+function alignSharedResiduePae(pair,which){
+  const a=alignComplexConfidence&&alignComplexConfidence[which],atom=which==='ref'?pair.wt:pair.mut,contacts=which==='ref'?alignRefContacts:alignMobContacts;
+  if(!a||!a.conf||!a.conf.pae)return null;
+  return alignPaeStats(contacts.filter(c=>alignResKey(c.a)===alignResKey(atom)),a.conf,a.mapping);
+}
+function alignFocusShared(i){const p=alignSharedInterfaces[i];if(!p)return;zoomToAtoms(atomsOfResidue(alignModelWT,p.wt.chain,p.wt.resi).concat(atomsOfResidue(alignModelMut,p.mut.chain,p.mut.resi)))}
+function alignFocusClash(i){const c=alignClashes[i];if(!c)return;zoomToAtoms(atomsOfResidue(alignModelWT,c.a.chain,c.a.resi).concat(atomsOfResidue(alignModelMut,c.b.chain,c.b.resi)))}
+function alignSetComplexHighlight(mode){if(mode&&!alignComplexAnalyzed){alert('请先完成复合物叠合分析');return}alignComplexHighlight=mode;alignDrawKey='';if(currentTab==='align')renderAlign()}
+function exportComplexAlignmentReport(){
+  if(!alignComplexAnalyzed){alert('请先完成复合物叠合分析');return}
+  const lines=['========== ProLigView 复合物锚定区叠合报告 ==========','生成时间: '+new Date().toLocaleString(),'参考锚定链: '+alignChainLabel('wt',$('alignChain').value),'移动锚定链: '+alignChainLabel('mut',$('alignChainMut').value),'参考拟合范围: '+alignRangeText('wt'),'移动拟合范围: '+alignRangeText('mut'),'核心 RMSD: '+$('stat-rmsd').textContent+' Å','拟合残基对: '+alignPairCount,'界面判定距离: '+num('complexIfaceDist',5)+' Å','冲突判定距离: '+num('complexClashDist',2.2)+' Å','共享界面残基: '+alignSharedInterfaces.length,'冲突原子对: '+$('statClashes').textContent,'冲突残基对: '+alignClashes.length,'','[简短解读]'];
+  alignBuildComplexInterpretation().forEach(s=>lines.push('• '+s));
+  lines.push('','[结论]',alignBuildComplexConclusion(),'','[置信度 JSON 与界面 PAE]');
+  lines.push(...alignConfidenceReportLines('参考复合物',alignComplexConfidence&&alignComplexConfidence.ref));
+  lines.push(...alignConfidenceReportLines('移动复合物',alignComplexConfidence&&alignComplexConfidence.mob));
+  lines.push('','[共享界面：参考 ↔ 移动]','PAE 列为该锚链残基全部已检测伙伴接触的双向 PAE 均值；括号内为已匹配接触数/总接触数。');
+  alignSharedInterfaces.forEach(p=>{const rp=alignSharedResiduePae(p,'ref'),mp=alignSharedResiduePae(p,'mob'),fmt=s=>s&&s.mapped?s.mean.toFixed(2)+' Å ('+s.mapped+'/'+s.n+')':'—';lines.push((p.wt.chain||'_')+':'+(p.wt.resn||'')+p.wt.resi+' ↔ '+(p.mut.chain||'_')+':'+(p.mut.resn||'')+p.mut.resi+'\t参考PAE: '+fmt(rp)+'\t移动PAE: '+fmt(mp))});
+  lines.push('','[跨复合物空间冲突：参考伙伴 ↔ 移动伙伴]');
+  alignClashes.forEach(c=>lines.push((c.a.chain||'_')+':'+(c.a.resn||'')+c.a.resi+' ↔ '+(c.b.chain||'_')+':'+(c.b.resn||'')+c.b.resi+'\t'+c.d.toFixed(3)+' Å'));
+  lines.push('','[解释边界]','1. 共享界面与几何冲突用于提出竞争假说，不等同于亲和力、真实置换或实验互作证据。','2. PAE 是每个残基接触对两个方向数值的均值；≤10 Å 仅作为相对定位较受支持的经验性描述，10–20 Å 需谨慎，>20 Å 通常表示相对位置不确定性较高。','3. ipTM 是整体复合物指标，可能受其他链和整体摆放影响，不能替代局部界面 PAE；PAE 较低也不证明结合一定存在。','4. 若 PAE 缺少 token 元数据，仅在矩阵大小与结构蛋白残基数完全一致时按模型顺序对应；否则明确报告未匹配，不按编号或顺序强行赋值。');
+  const blob=new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='复合物锚定区叠合报告.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function detectAlignMutations(){
   alignMutations=[];if(!alignModelWT||!alignModelMut)return;
@@ -2164,10 +2523,20 @@ function renderAlignMutList(){const wrap=$('mutList');if(!alignMutations.length)
 function alignFocusMut(idx){const m=alignMutations[idx];if(!m)return;const atoms=atomsOfResidue(alignModelWT,m.chain,m.resi).concat(atomsOfResidue(alignModelMut,m.chain,m.resi));zoomToAtoms(atoms)}
 
 function alignUpdateInfo(){
-  $('infoTitle').textContent='结构叠加';
-  $('infoLine1').innerHTML=alignModelWT?'<b style="color:#22c55e">WT</b> 已载入':'WT: 未载入';
-  $('infoLine2').innerHTML=alignModelMut?'<b style="color:#ef4444">Mut</b> 已载入':'Mut: 未载入';
-  $('infoDetail').textContent='RMSD: '+($('stat-rmsd').textContent||'—')+'Å(核心'+alignCorePairs+'/'+alignPairCount+'对'+(alignAllRmsd!=null?'，全体'+alignAllRmsd.toFixed(2)+'Å':'')+') | 突变: '+alignMutations.length+'个'+((on('seqAlign')&&alignMapData&&alignMapData.nAligned)?' | 一致性: '+(100*alignMapData.nIdent/alignMapData.nAligned).toFixed(1)+'%':'');
+  const complex=isComplexMode();
+  $('infoTitle').textContent=complex?'复合物锚定区叠合':'结构叠加';
+  if(complex){
+    $('infoLine1').textContent=alignModelWT?'参考复合物 · '+alignChainLabel('wt',$('alignChain').value):'参考复合物: 未载入';
+    $('infoLine1').style.color='#22c55e';
+    $('infoLine2').textContent=alignModelMut?'移动复合物 · '+alignChainLabel('mut',$('alignChainMut').value):'移动复合物: 未载入';
+    $('infoLine2').style.color='#ef4444';
+    $('infoDetail').textContent='锚定区 RMSD: '+($('stat-rmsd').textContent||'—')+' Å（核心 '+alignCorePairs+'/'+alignPairCount+' 对） | 共享界面: '+(alignComplexAnalyzed?alignSharedInterfaces.length:'—')+' | 冲突残基对: '+(alignComplexAnalyzed?alignClashes.length:'—');
+  }else{
+    $('infoLine1').style.color='';$('infoLine2').style.color='';
+    $('infoLine1').innerHTML=alignModelWT?'<b style="color:#22c55e">WT</b> 已载入':'WT: 未载入';
+    $('infoLine2').innerHTML=alignModelMut?'<b style="color:#ef4444">Mut</b> 已载入':'Mut: 未载入';
+    $('infoDetail').textContent='RMSD: '+($('stat-rmsd').textContent||'—')+'Å(核心'+alignCorePairs+'/'+alignPairCount+'对'+(alignAllRmsd!=null?'，全体'+alignAllRmsd.toFixed(2)+'Å':'')+') | 突变: '+alignMutations.length+'个'+((on('seqAlign')&&alignMapData&&alignMapData.nAligned)?' | 一致性: '+(100*alignMapData.nIdent/alignMapData.nAligned).toFixed(1)+'%':'');
+  }
 }
 // 表面缓存键：类型/透明度/配色/数据任一变化才重建（表面重建开销大，不能随滑块每帧重算）
 function alignSurfKeyNow(){return (on('surf-align')?1:0)+'|'+num('sop-align',.55)+'|'+($('stype-align')?$('stype-align').value:'VWS')+'|'+$('col-wt').value+'|'+$('col-mut').value+'|'+alignDataVer}
@@ -2221,7 +2590,26 @@ function renderAlignSide(){
   alignViewerWT.render();alignViewerMut.render();
 }
 function alignDrawKeyNow(){
-  return $('bg-align').value+'|'+(on('label-align')?1:0)+'|'+(on('mutLine')?1:0)+'|'+(on('mutLabel')?1:0)+'|'+$('lsize-align').value+'|'+alignDataVer+'|'+(alignHasAligned?1:0)+'|'+alignMutations.length;
+  return $('bg-align').value+'|'+(on('label-align')?1:0)+'|'+(on('mutLine')?1:0)+'|'+(on('mutLabel')?1:0)+'|'+$('lsize-align').value+'|'+alignDataVer+'|'+(alignHasAligned?1:0)+'|'+alignMutations.length+'|'+isComplexMode()+'|'+alignComplexHighlight+'|'+alignSharedInterfaces.length+'|'+alignClashes.length+'|'+on('chainColorComplex');
+}
+function alignColorComplexChains(){
+  if(!isComplexMode()||!on('chainColorComplex'))return;
+  const refAnchor=$('alignChain').value,mobAnchor=$('alignChainMut').value;
+  const refColors=['#f59e0b','#fb7185','#eab308','#c084fc','#f97316','#94a3b8'];
+  const mobColors=['#38bdf8','#a78bfa','#2dd4bf','#60a5fa','#f472b6','#94a3b8'];
+  const apply=(model,anchor,palette,opacity)=>{
+    if(!model)return;
+    const chains=[...new Set(model.selectedAtoms({}).filter(a=>!a.hetflag).map(a=>a.chain||'_'))].sort();
+    chains.filter(c=>c!==anchor).forEach((c,i)=>viewer3d.setStyle({model,chain:c,hetflag:false},{cartoon:{color:palette[i%palette.length],opacity,arrows:true,style:'rectangle',thickness:.4}}));
+  };
+  apply(alignModelWT,refAnchor,refColors,+$('op-wt').value);apply(alignModelMut,mobAnchor,mobColors,+$('op-mut').value);
+}
+function alignHighlightShared(){
+  if(!isComplexMode()||alignComplexHighlight!=='shared'||!alignSharedInterfaces.length)return;
+  const rc=$('alignChain').value,mc=$('alignChainMut').value;
+  const rr=[...new Set(alignSharedInterfaces.map(p=>p.wt.resi))],mr=[...new Set(alignSharedInterfaces.map(p=>p.mut.resi))];
+  const style={cartoon:{color:'#facc15',opacity:1,arrows:true,style:'rectangle',thickness:.5},stick:{color:'#facc15',radius:.12}};
+  viewer3d.setStyle({model:alignModelWT,chain:rc,resi:rr},style);viewer3d.setStyle({model:alignModelMut,chain:mc,resi:mr},style);
 }
 function renderAlign(){
   if(currentTab!=='align')return;
@@ -2240,11 +2628,13 @@ function renderAlign(){
   const surfOnA=on('surf-align');
   if(alignModelWT)viewer3d.setStyle({model:alignModelWT,hetflag:false},{cartoon:{color:colWT,opacity:surfOnA?1:opWT,arrows:true,style:'rectangle',thickness:0.4}});
   if(alignModelMut)viewer3d.setStyle({model:alignModelMut,hetflag:false},{cartoon:{color:colMUT,opacity:surfOnA?1:opMUT,arrows:true,style:'rectangle',thickness:0.4}});
+  alignColorComplexChains();alignHighlightShared();
   const adk=alignDrawKeyNow();
   if(adk!==alignDrawKey){
     alignDrawKey=adk;
     viewer3d.removeAllShapes();viewer3d.removeAllLabels();
-    if((on('mutLine')||on('mutLabel'))&&alignHasAligned&&alignMutations.length<=MUT_VISUAL_CAP){alignMutations.forEach(mut=>{if(on('mutLine')){viewer3d.addCylinder({start:mut.wtCA,end:mut.mutCA,radius:.06,dashed:true,fromCap:1,toCap:1,color:'#f59e0b'});viewer3d.addSphere({center:mut.wtCA,radius:.22,color:'#22c55e'});viewer3d.addSphere({center:mut.mutCA,radius:.22,color:'#ef4444'})}if(on('mutLabel')){const lcol=dark?'#e2e8f0':'#0f172a';const lbg=dark?'#0f172a':'#ffffff';viewer3d.addLabel(mut.wtRes+mut.resi+'→'+mut.mutRes,{position:mut.mutCA,fontSize:12,fontColor:lcol,backgroundColor:lbg,backgroundOpacity:.85,borderColor:'#f59e0b',borderThickness:.8,inFront:true})}})}
+    if(!isComplexMode()&&(on('mutLine')||on('mutLabel'))&&alignHasAligned&&alignMutations.length<=MUT_VISUAL_CAP){alignMutations.forEach(mut=>{if(on('mutLine')){viewer3d.addCylinder({start:mut.wtCA,end:mut.mutCA,radius:.06,dashed:true,fromCap:1,toCap:1,color:'#f59e0b'});viewer3d.addSphere({center:mut.wtCA,radius:.22,color:'#22c55e'});viewer3d.addSphere({center:mut.mutCA,radius:.22,color:'#ef4444'})}if(on('mutLabel')){const lcol=dark?'#e2e8f0':'#0f172a';const lbg=dark?'#0f172a':'#ffffff';viewer3d.addLabel(mut.wtRes+mut.resi+'→'+mut.mutRes,{position:mut.mutCA,fontSize:12,fontColor:lcol,backgroundColor:lbg,backgroundOpacity:.85,borderColor:'#f59e0b',borderThickness:.8,inFront:true})}})}
+    if(isComplexMode()&&alignComplexHighlight==='clashes'){alignClashes.slice(0,80).forEach(c=>{viewer3d.addSphere({center:pos(c.a),radius:.32,color:'#facc15'});viewer3d.addSphere({center:pos(c.b),radius:.32,color:'#ef4444'});viewer3d.addCylinder({start:pos(c.a),end:pos(c.b),radius:.045,dashed:true,color:'#f87171',fromCap:1,toCap:1})})}
     if(on('label-align')){const lcol=dark?'#e2e8f0':'#0f172a';const lbg=dark?'#0f172a':'#ffffff';const fs=+$('lsize-align').value;const addLabels=(m)=>{if(!m)return;const caAtoms=m.selectedAtoms({}).filter(a=>!a.hetflag&&(a.atom||'').trim()==='CA');caAtoms.forEach(a=>{viewer3d.addLabel((a.resn||'')+(a.resi||''),{position:pos(a),fontSize:fs,fontColor:lcol,backgroundColor:lbg,backgroundOpacity:.85,borderColor:'#475569',borderThickness:.5,inFront:true})})};addLabels(alignModelWT);addLabels(alignModelMut)}
   }
   alignUpdateInfo();
@@ -2422,6 +2812,8 @@ function diffRenderDiffList(){
 function diffFocusDiff(idx){const d=diffResultsView[idx]||diffResults[idx];if(!d)return;let atoms=[];[diffModelWT,diffModelMut].forEach(m=>{atoms=atoms.concat(atomsOfResidue(m,d.a1.chain||'_',d.a1.resi));atoms=atoms.concat(atomsOfResidue(m,d.a2.chain||'_',d.a2.resi))});zoomToAtoms(atoms)}
 function updateDiffStats(){const count=(arr,t)=>arr.filter(x=>x.type===t).length;const map={HB:'hb',SB:'sb',HY:'hy','ππ':'pp','πCat':'pc',SS:'ss'};Object.entries(map).forEach(([t,suf])=>{if($('wt-stat-'+suf))$('wt-stat-'+suf).textContent=count(diffWtIxn,t);if($('mut-stat-'+suf))$('mut-stat-'+suf).textContent=count(diffMutIxn,t)})}
 function exportDiffCSV(){if(!diffResults.length){alert('暂无差异数据');return}const typeMap={'HB':'氢键','SB':'盐桥','HY':'疏水','ππ':'π-π','πCat':'π-Cat','SS':'二硫键','XB':'卤键','vdW':'vdW'};let csv='差异类型,互作类型,链A,残基A,链B,残基B,详情,距离\n';diffResults.forEach(d=>{const a1=d.a1,a2=d.a2;csv+=d.diffLabel+','+typeMap[d.type]+','+(a1.chain||'_')+','+(a1.resn||'')+(a1.resi||'')+','+(a2.chain||'_')+','+(a2.resn||'')+(a2.resi||'')+','+d.detail+','+d.score.toFixed(3)+'\n'});const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='PPI_Diff_Report.csv';a.click();URL.revokeObjectURL(url)}
+
+alignUpdateModeUI();
 
 /* ===== Konglab 访问门逻辑 ===== */
 const GATE_HASH='b7b39a9c6e00b734c017b3ab8ccba421fd6829a458f45049409eee532141d8cf';
