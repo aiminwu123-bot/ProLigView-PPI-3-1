@@ -293,7 +293,7 @@ input[type="text"]{width:100%}
       <div class="threshold-row"><span class="tname">C-X···O ≥</span><input class="tval" id="xb-angle-ppi" type="number" step="5" value="140"><span class="tunit">°</span></div>
       <div class="row" style="margin-top:8px"><span><span class="tag" style="border-color:#c084fc;color:#c084fc">vdW</span></span><i id="iVW-ppi" class="toggle on"></i></div>
       <div class="threshold-row"><span class="tname">缓冲 ≤</span><input class="tval" id="vw-buffer-ppi" type="number" step="0.1" value="0.5"><span class="tunit">Å</span></div>
-      <div class="criteria"><b>评判标准参考（统一口径）</b><br>• 界面残基：链间重原子 ≤5.0Å 的残基（残基级），pLDDT>50 过滤（可关），pLDDT>70 为核心残基<br>• 互作计数：按残基对去重（同一残基对多原子接触只计 1 次）<br>• 氢键：D···A≤3.5Å，角≥120°（无氢结构按 D···A 距离近似）<br>• 盐桥：电荷相反基团≤4.0Å<br>• 疏水：Cβ间距≤5.0Å<br>• π-π：环心距3.3-6.0Å，|cosθ|0.4-0.9<br>• π-Cation：法线方向，≤5.0Å<br>• 二硫键：Sγ~2.0-2.5Å<br>• 卤键：C-X···O≥140°，≤3.5Å<br>• vdW：≤vdW半径和+缓冲<br>• BSA 埋藏面积（Shrake-Rupley 估算）：&lt;500 Å² 弱/瞬态，500–1500 中等，&gt;1500 强</div>
+      <div class="criteria"><b>评判标准参考（统一口径）</b><br>• 界面残基：链间重原子 ≤5.0Å 的残基（残基级），pLDDT>50 过滤（可关），pLDDT>70 为核心残基<br>• 互作计数：按残基对去重（同一残基对多原子接触只计 1 次）<br>• 氢键：D···A≤3.5Å，角≥120°（无氢结构按 D···A 距离近似）<br>• 盐桥：电荷相反基团≤4.0Å<br>• 疏水：Cβ间距≤5.0Å<br>• π-π：环心距3.3-6.0Å，|cosθ|0.4-0.9<br>• π-Cation：法线方向，≤5.0Å<br>• 二硫键：Sγ~2.0-2.5Å<br>• 卤键：C-X···O≥140°，≤3.5Å<br>• vdW：≤vdW半径和+缓冲<br>• BSA 埋藏面积（Shrake-Rupley 估算）：仅描述界面埋藏规模，不能单独推断亲和力或实验互作强弱</div>
     </div>
   </div>
   <div class="panel">
@@ -353,14 +353,108 @@ input[type="text"]{width:100%}
       <div style="font-size:11px;color:#64748b;margin-bottom:6px">对全部链（不受受体/配体角色限制）做两两互作分析，识别直接互作、桥梁链与间接互作；口径同上方阈值与开关；接触全部落在无序/低置信区（pLDDT）的链对标记为「低置信接触」，不计入直接互作</div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
         <button class="btn btn-sm" onclick="ppiRunPairwise()">运行两两互作分析</button>
-        <button class="btn btn-sm btn-secondary" onclick="document.getElementById('file-af3conf').click()">载入 AF3 置信度 JSON（可选）</button>
-        <input id="file-af3conf" type="file" accept=".json" style="display:none" onchange="ppiLoadAf3Conf(this.files[0]);this.value=''">
+        <button class="btn btn-sm btn-secondary" onclick="document.getElementById('file-af3conf').click()">载入 PAE／ipTM JSON（可选，可多选）</button>
+        <input id="file-af3conf" type="file" accept=".json" multiple style="display:none" onchange="ppiLoadAf3Conf(this.files);this.value=''">
       </div>
       <div id="af3confInfo" style="font-size:10.5px;color:#64748b;margin-top:4px"></div>
       <div id="pairNetSvg" style="margin-top:8px"></div>
       <div id="pairTableWrap" style="max-height:200px;overflow-y:auto;margin-top:6px;border:1px solid #1e293b;border-radius:6px;display:none"></div>
       <div id="pairNetSummary" style="font-size:11.5px;line-height:1.7;color:#cbd5e1;margin-top:8px"></div>
       <button class="btn btn-sm btn-secondary" id="btnPairExport" onclick="exportPairwiseTxt()" style="margin-top:8px;display:none">导出多链网络报告 (TXT，含 SCI 结果描述)</button>
+    </div>
+  </div>
+  <div class="panel" id="ppiConfidencePanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>1. 置信度可视化中心</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div id="ppiConfidenceSummary" class="criteria">在上方“多链互作网络”中可一次或分次上传 full_data 与 summary_confidences；实际接触 PAE 与链对 ipTM 分开解读。</div>
+      <canvas id="ppiPaeCanvas" width="720" height="620" style="width:100%;height:auto;background:#0b1220;border:1px solid #1e293b;border-radius:7px;cursor:crosshair"></canvas>
+      <div id="ppiPaeHover" style="font-size:10.5px;color:#94a3b8;line-height:1.5;margin-top:5px">上传含 PAE 的 JSON 后显示热图；白色＝当前受体—配体接触，黄色＝多模型共识接触。</div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="ppiProApplyPlddtColor()">按 pLDDT 着色</button><button class="btn btn-sm btn-secondary" onclick="ppiProResetColor()">恢复链配色</button><button class="btn btn-sm btn-secondary" onclick="ppiProExportPaeSvg()">导出 PAE SVG</button></div>
+      <div id="ppiChainIptmMatrix" style="overflow:auto;margin-top:7px"></div>
+    </div>
+  </div>
+  <div class="panel" id="ppiSelectionPanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>2. 通用选择、测量与显示</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><span>链</span><input id="ppiSelChains" type="text" placeholder="如 A 或 A,B；留空为全部"></div>
+      <div class="row"><span>残基编号</span><input id="ppiSelRanges" type="text" placeholder="如 450-460,665,670-680"></div>
+      <div class="row"><span>残基类型</span><input id="ppiSelResn" type="text" placeholder="如 LYS,ARG；留空不限"></div>
+      <div class="row"><span>原子名（测量）</span><input id="ppiSelAtom" type="text" value="CA" placeholder="CA、NZ、OD1 等"></div>
+      <div class="row"><span>扩展周围 ≤</span><span><input id="ppiSelAround" type="number" step="0.5" value="0"><span style="font-size:10px;color:#64748b"> Å；0＝不扩展</span></span></div>
+      <div class="row"><span>选区名称</span><input id="ppiSelName" type="text" placeholder="如 Gα 域 / 界面 A"></div>
+      <div class="row"><span>选区颜色</span><input id="ppiSelColor" type="color" value="#facc15"></div>
+      <div class="row"><button class="btn btn-sm" onclick="ppiProBuildSelection(false)">建立选区</button><button class="btn btn-sm btn-secondary" onclick="ppiProBuildSelection(true)">保存命名选区</button></div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="ppiProSelectionAction('zoom')">定位</button><button class="btn btn-sm btn-secondary" onclick="ppiProSelectionAction('cartoon')">Cartoon</button><button class="btn btn-sm btn-secondary" onclick="ppiProSelectionAction('stick')">Stick</button><button class="btn btn-sm btn-secondary" onclick="ppiProSelectionAction('sphere')">Sphere</button></div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="ppiProSelectionAction('surface')">表面</button><button class="btn btn-sm btn-secondary" onclick="ppiProSelectionAction('hide')">隐藏选区</button><button class="btn btn-sm btn-secondary" onclick="ppiProSelectionAction('isolate')">仅显示选区</button><button class="btn btn-sm btn-secondary" onclick="ppiProSelectionAction('label')">标注选区</button></div>
+      <div class="row"><button class="btn btn-sm btn-warn" onclick="ppiProMeasureSelection()">测量所选 2／3／4 点</button><button class="btn btn-sm btn-secondary" onclick="ppiProClearOverlays()">清除测量与选区状态</button></div>
+      <div id="ppiSelectionResult" class="criteria">测量始终使用原始坐标；“互作链拉开”只改变显示。2 点测距、3 点测角、4 点测二面角。</div>
+      <div id="ppiSavedSelections" style="margin-top:6px"></div>
+    </div>
+  </div>
+  <div class="panel" id="ppiQcPanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>3. 输入模型质量检查</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><span>理论序列对应链</span><select id="ppiQcSeqChain"></select></div>
+      <textarea id="ppiQcSequence" rows="3" placeholder="可选：粘贴该链理论全长序列或 FASTA，用于识别未建模区段" style="width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;font-size:11px;resize:vertical"></textarea>
+      <div class="row"><button class="btn btn-sm" onclick="ppiProRunQC()">运行单模型完整质控</button><button class="btn btn-sm btn-secondary" onclick="ppiProExportQcCsv()">导出质控 CSV</button></div>
+      <div id="ppiQcSummary" class="criteria">分别检查编号跳号、Cα 链断裂、内部极端原子冲突和 JSON–CIF 匹配；只有提供理论序列时才判断未建模残基。</div>
+      <div id="ppiQcDetails" style="font-size:10.5px;color:#94a3b8;line-height:1.55;max-height:280px;overflow:auto"></div>
+    </div>
+  </div>
+  <div class="panel" id="ppiMultiPanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>4. 多模型一致性与共识界面</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div id="ppiMultiDrop" class="drop">选择同系列多个 CIF/PDB 及对应 JSON；当前模型自动作为第 1 个</div><input id="ppiMultiFiles" hidden type="file" multiple accept=".cif,.mmcif,.pdb,.ent,.json">
+      <div style="font-size:10px;color:#64748b;line-height:1.5;margin:5px 0">按文件名分组并自动做链级同源映射；重复性统计使用当前受体／配体角色和互作阈值，不执行双复合物冲突分析。</div>
+      <div class="row"><button class="btn btn-sm" onclick="ppiProRunMulti()">运行多模型 PPI 分析</button><button class="btn btn-sm btn-secondary" onclick="ppiProExportMultiCsv()">导出结果 CSV</button><button class="btn btn-sm btn-secondary" onclick="ppiProClearMulti()">清除</button></div>
+      <div id="ppiMultiSummary" class="criteria">输出逐模型界面、互作类型、BSA、PAE／ipTM，以及链对和残基接触的重复出现频率。</div>
+      <div id="ppiMultiTable" style="max-height:240px;overflow:auto"></div>
+      <div id="ppiMultiConsensus" style="max-height:220px;overflow:auto"></div>
+    </div>
+  </div>
+  <div class="panel" id="ppiPublicationPanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>5. 论文配图与视角</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><span>输出倍率</span><select id="ppiPubScale"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></div>
+      <div class="row"><span>PNG DPI</span><select id="ppiPubDpi"><option>300</option><option>600</option></select></div>
+      <div class="row"><span>透明背景</span><i id="ppiPubTransparent" class="toggle"></i></div>
+      <div class="row"><span>配色方案</span><select id="ppiPubPalette"><option value="default">默认多链配色</option><option value="colorblind">色盲友好</option><option value="gray">配体灰度</option></select></div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="ppiProApplyPalette()">应用配色</button><button class="btn btn-sm" onclick="ppiProExportPng()">导出高清 PNG</button></div>
+      <div class="row"><span>视角名称</span><input id="ppiPubViewName" type="text" placeholder="如 整体 / 核心界面"></div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="ppiProSaveView()">保存视角</button><button class="btn btn-sm btn-secondary" onclick="ppiProExportCombined()">导出结构＋PAE 组合图</button></div>
+      <div id="ppiPubViews" style="margin-top:6px"></div>
+    </div>
+  </div>
+  <div class="panel" id="ppiProjectPanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>6. 项目保存与可复现性</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><button class="btn btn-sm" onclick="ppiProSaveLocal()">保存到浏览器</button><button class="btn btn-sm btn-secondary" onclick="ppiProRestoreLocal()">恢复浏览器项目</button></div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="ppiProExportProject()">导出 PPI 完整项目</button><button class="btn btn-sm btn-secondary" onclick="$('ppiProjectImport').click()">导入 PPI 项目</button></div>
+      <input id="ppiProjectImport" hidden type="file" accept=".json,.proligview">
+      <div id="ppiProjectStatus" class="criteria">包含结构文本、置信度、链角色与命名、阈值、序列注释、选区、测量和视角；仅保存在本机浏览器，不上传服务器。</div>
+    </div>
+  </div>
+  <div class="panel" id="ppiInterfacePanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>7. 界面明细与序列图谱</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><span>序列图谱链</span><select id="ppiIfaceMapChain"></select></div>
+      <div class="row"><button class="btn btn-sm" onclick="ppiProBuildInterface(true)">生成／刷新界面明细</button><button class="btn btn-sm btn-secondary" onclick="ppiProExportInterfaceCsv()">导出接触 CSV</button></div>
+      <svg id="ppiIfaceSeqMap" viewBox="0 0 720 84" style="width:100%;background:#0b1220;border:1px solid #1e293b;border-radius:6px"></svg>
+      <div id="ppiIfaceChainSummary" style="font-size:10.5px;color:#94a3b8;line-height:1.5;margin-top:6px"></div>
+      <div id="ppiIfaceDetailTable" style="max-height:260px;overflow:auto"></div>
+      <div style="font-size:10px;color:#64748b;margin-top:5px">逐接触列出几何候选类型和双向 PAE；BSA 是 Shrake–Rupley 近似，不是结合自由能。</div>
+    </div>
+  </div>
+  <div class="panel" id="ppiMembranePanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>8. 膜平面与拓扑辅助</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><span>跨膜区</span><input id="ppiMemTmRegions" type="text" placeholder="如 A:20-50;A:70-100"></div>
+      <div class="row"><span>胞外参照区</span><input id="ppiMemExtraRegions" type="text" placeholder="可选，如 A:1-18；用于确定法线方向"></div>
+      <div class="row"><span>膜厚度</span><span><input id="ppiMemThickness" type="number" step="1" value="30"><span style="font-size:10px;color:#64748b"> Å</span></span></div>
+      <div class="row"><button class="btn btn-sm" onclick="ppiProFitMembrane()">由跨膜区 Cα 拟合平面</button><button class="btn btn-sm btn-secondary" onclick="ppiProFlipMembrane()">翻转胞外方向</button></div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="ppiProRunMembrane()">检查界面拓扑</button><button class="btn btn-sm btn-secondary" onclick="ppiProToggleMembrane()">显示／隐藏平面</button></div>
+      <div id="ppiMemSummary" class="criteria">基于当前受体—配体实际接触检查胞外—胞质直接联系；仅列为拓扑疑点，不自动判错。拟合时会将链拉开距离归零。</div>
+      <div id="ppiMemDetails" style="font-size:10.5px;color:#94a3b8;line-height:1.55;max-height:220px;overflow:auto"></div>
     </div>
   </div>
   <div class="panel open">
@@ -453,13 +547,111 @@ input[type="text"]{width:100%}
       <button class="btn btn-sm btn-secondary" onclick="exportComplexAlignmentReport()">导出叠合分析报告</button>
     </div>
   </div>
+  <div class="panel complex-only" id="confidenceCenterPanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>1. 置信度可视化中心</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><span>模型</span><select id="confViewSide"><option value="ref">参考复合物</option><option value="mob">移动复合物</option></select></div>
+      <canvas id="paeCanvas" width="720" height="620" style="width:100%;height:auto;background:#0b1220;border:1px solid #1e293b;border-radius:7px;cursor:crosshair"></canvas>
+      <div id="paeHover" style="font-size:10.5px;color:#94a3b8;line-height:1.5;margin-top:5px">上传含 PAE 的 JSON 后显示热图；点击两个残基对应的位置可在 3D 中定位。</div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="proApplyPlddtColor()">按 pLDDT 着色</button><button class="btn btn-sm btn-secondary" onclick="proResetStructureColor()">恢复配色</button><button class="btn btn-sm btn-secondary" onclick="proExportPaeSvg()">导出 PAE SVG</button></div>
+      <div id="chainIptmMatrix" style="overflow:auto;margin-top:7px"></div>
+    </div>
+  </div>
+  <div class="panel" id="selectionPanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>2. 通用选择、测量与显示</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><span>模型</span><select id="proSelSide"><option value="ref">参考 / WT</option><option value="mob">移动 / Mut</option></select></div>
+      <div class="row"><span>链</span><input id="proSelChains" type="text" placeholder="如 C 或 A,B；留空为全部"></div>
+      <div class="row"><span>残基编号</span><input id="proSelRanges" type="text" placeholder="如 450-460,665,670-680"></div>
+      <div class="row"><span>残基类型</span><input id="proSelResn" type="text" placeholder="如 LYS,ARG；留空不限"></div>
+      <div class="row"><span>原子名（测量）</span><input id="proSelAtom" type="text" value="CA" placeholder="CA、NZ、OD1 等"></div>
+      <div class="row"><span>扩展周围 ≤</span><span><input id="proSelAround" type="number" step="0.5" value="0"><span style="font-size:10px;color:#64748b"> Å；0＝不扩展</span></span></div>
+      <div class="row"><span>选区名称</span><input id="proSelName" type="text" placeholder="如 Gα 域 / 界面 A"></div>
+      <div class="row"><span>选区颜色</span><input id="proSelColor" type="color" value="#facc15"></div>
+      <div class="row"><button class="btn btn-sm" onclick="proBuildSelection(false)">建立选区</button><button class="btn btn-sm btn-secondary" onclick="proBuildSelection(true)">保存命名选区</button></div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="proSelectionAction('zoom')">定位</button><button class="btn btn-sm btn-secondary" onclick="proSelectionAction('cartoon')">Cartoon</button><button class="btn btn-sm btn-secondary" onclick="proSelectionAction('stick')">Stick</button><button class="btn btn-sm btn-secondary" onclick="proSelectionAction('sphere')">Sphere</button></div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="proSelectionAction('surface')">表面</button><button class="btn btn-sm btn-secondary" onclick="proSelectionAction('hide')">隐藏选区</button><button class="btn btn-sm btn-secondary" onclick="proSelectionAction('isolate')">仅显示选区</button><button class="btn btn-sm btn-secondary" onclick="proSelectionAction('label')">标注选区</button></div>
+      <div class="row"><button class="btn btn-sm btn-warn" onclick="proMeasureSelection()">测量所选 2／3／4 点</button><button class="btn btn-sm btn-secondary" onclick="proClearSelectionOverlays()">清除测量与选区标签</button></div>
+      <div id="proSelectionResult" class="criteria">选区按残基建立；测量时每个残基取指定原子。2 点测距、3 点测角、4 点测二面角。</div>
+      <div id="proSavedSelections" style="margin-top:6px"></div>
+    </div>
+  </div>
+  <div class="panel complex-only" id="qcPanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>3. 输入模型质量检查</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><span>参考序列对应</span><select id="qcSeqSide"><option value="ref">参考锚链</option><option value="mob">移动锚链</option></select></div>
+      <textarea id="qcSequence" rows="3" placeholder="可选：粘贴该锚链理论全长序列或 FASTA，用于区分未建模残基与编号缺口" style="width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;font-size:11px;resize:vertical"></textarea>
+      <div class="row"><button class="btn btn-sm" onclick="proRunQC()">运行完整质控</button><button class="btn btn-sm btn-secondary" onclick="proExportMappingCsv()">导出编号对应 CSV</button></div>
+      <div id="qcSummary" class="criteria">检查缺失／跳号、Cα 链断裂、模型内部极端冲突、双模型编号对应及 JSON–CIF 匹配。理论长度只在提供参考序列时判定。</div>
+      <div id="qcDetails" style="font-size:10.5px;color:#94a3b8;line-height:1.55;max-height:280px;overflow:auto"></div>
+    </div>
+  </div>
+  <div class="panel complex-only" id="multiModelPanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>4. 多模型一致性与共识界面</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><span>批量分析对象</span><select id="multiSide"><option value="ref">参考复合物系列</option><option value="mob">移动复合物系列</option></select></div>
+      <div id="multiDrop" class="drop">选择同系列多个 CIF/PDB 及对应 JSON；当前模型自动作为第 1 个</div><input id="multiFiles" hidden type="file" multiple accept=".cif,.mmcif,.pdb,.ent,.json">
+      <div style="font-size:10px;color:#64748b;line-height:1.5">自动按 fold_…_model_0、full_data_0、summary_confidences_0 等文件名分组；不能确定的 JSON 不会强行分配。移动系列会逐一与固定参考模型比较冲突。</div>
+      <div class="row"><button class="btn btn-sm" onclick="proRunMultiModels()">运行多模型分析</button><button class="btn btn-sm btn-secondary" onclick="proExportMultiCsv()">导出结果 CSV</button><button class="btn btn-sm btn-secondary" onclick="proClearMulti()">清除</button></div>
+      <div id="multiSummary" class="criteria">用于判断接触是否在多个独立模型中重复出现，而不是只依赖 model_0。</div>
+      <div id="multiTable" style="max-height:240px;overflow:auto"></div>
+      <div id="multiConsensus" style="max-height:160px;overflow:auto"></div>
+    </div>
+  </div>
+  <div class="panel" id="publicationPanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>5. 论文配图与视角</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><span>输出倍率</span><select id="pubScale"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></div>
+      <div class="row"><span>PNG DPI</span><select id="pubDpi"><option>300</option><option>600</option></select></div>
+      <div class="row"><span>透明背景</span><i id="pubTransparent" class="toggle"></i></div>
+      <div class="row"><span>配色方案</span><select id="pubPalette"><option value="default">当前配色</option><option value="colorblind">色盲友好</option><option value="gray">灰度伙伴链</option></select></div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="proApplyPalette()">应用配色</button><button class="btn btn-sm" onclick="proExportPublicationPng()">导出高清 PNG</button></div>
+      <div class="row"><span>视角名称</span><input id="pubViewName" type="text" placeholder="如 整体 / 共享界面"></div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="proSaveView()">保存视角</button><button class="btn btn-sm btn-secondary" onclick="proExportCombinedFigure()">导出结构＋PAE 组合图</button></div>
+      <div id="pubViews" style="margin-top:6px"></div>
+      <div style="font-size:10px;color:#64748b;margin-top:5px">同一保存视角可用于不同模型；组合图使用当前结构与当前所选 PAE 热图。</div>
+    </div>
+  </div>
+  <div class="panel" id="projectPanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>6. 项目保存与可复现性</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><button class="btn btn-sm" onclick="proSaveProjectLocal()">保存到浏览器</button><button class="btn btn-sm btn-secondary" onclick="proRestoreProjectLocal()">恢复浏览器项目</button></div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="proExportProject()">导出完整项目包</button><button class="btn btn-sm btn-secondary" onclick="$('projectImport').click()">导入项目包</button></div>
+      <input id="projectImport" hidden type="file" accept=".json,.proligview">
+      <div id="projectStatus" class="criteria">项目包含结构文本、置信度、参数、链别名、选区和视角。保存在本机浏览器，不上传服务器；报告记录文件 SHA-256。</div>
+    </div>
+  </div>
+  <div class="panel complex-only" id="interfaceDetailPanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>7. 界面明细与序列图谱</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><span>模型</span><select id="ifaceDetailSide"><option value="ref">参考复合物</option><option value="mob">移动复合物</option></select></div>
+      <div class="row"><button class="btn btn-sm" onclick="proRenderInterfaceDetails(true)">生成／刷新界面明细</button><button class="btn btn-sm btn-secondary" onclick="proExportInterfaceCsv()">导出接触 CSV</button></div>
+      <svg id="complexSeqMap" viewBox="0 0 720 84" style="width:100%;background:#0b1220;border:1px solid #1e293b;border-radius:6px"></svg>
+      <div id="ifaceChainSummary" style="font-size:10.5px;color:#94a3b8;line-height:1.5;margin-top:6px"></div>
+      <div id="ifaceDetailTable" style="max-height:260px;overflow:auto"></div>
+      <div style="font-size:10px;color:#64748b;margin-top:5px">氢键、盐桥、疏水等均为几何候选；BSA 为 Shrake–Rupley 近似，不是结合自由能。</div>
+    </div>
+  </div>
+  <div class="panel complex-only" id="membranePanel">
+    <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>8. 膜平面与拓扑辅助</b><span class="arrow">▶</span></div>
+    <div class="panel-body">
+      <div class="row"><span>模型</span><select id="memSide"><option value="ref">参考复合物</option><option value="mob">移动复合物</option></select></div>
+      <div class="row"><span>跨膜区</span><input id="memTmRegions" type="text" placeholder="如 A:20-50;A:70-100"></div>
+      <div class="row"><span>胞外参照区</span><input id="memExtraRegions" type="text" placeholder="可选，如 A:1-18；用于确定膜法线方向"></div>
+      <div class="row"><span>膜厚度</span><span><input id="memThickness" type="number" step="1" value="30"><span style="font-size:10px;color:#64748b"> Å</span></span></div>
+      <div class="row"><button class="btn btn-sm" onclick="proFitMembranePlane()">由跨膜区 Cα 拟合平面</button><button class="btn btn-sm btn-secondary" onclick="proFlipMembrane()">翻转胞外方向</button></div>
+      <div class="row"><button class="btn btn-sm btn-secondary" onclick="proRunMembraneTopology()">检查胞外—胞质接触</button><button class="btn btn-sm btn-secondary" onclick="proToggleMembranePlane()">显示／隐藏平面</button></div>
+      <div id="memSummary" class="criteria">平面仅由用户指定跨膜区拟合；胞外方向由参照区确定。跨越胞外—胞质的近距离接触仅列为拓扑疑点，不自动判定模型错误。</div>
+      <div id="memDetails" style="font-size:10.5px;color:#94a3b8;line-height:1.55;max-height:220px;overflow:auto"></div>
+    </div>
+  </div>
   <div class="panel open" id="mutationPanel">
     <div class="panel-head" onclick="togglePanel(this.parentElement)"><b>突变识别</b><span class="arrow">▶</span></div>
     <div class="panel-body">
       <div class="row"><span>识别模式</span><select id="mutMode"><option value="auto">自动比对</option><option value="manual">手动输入</option></select></div>
       <div id="mutManualWrap" style="display:none;margin-top:6px">
         <input id="mutInput" type="text" placeholder="例: A:156:Glu→Lys" style="font-size:11px">
-        <button class="btn btn-sm btn-secondary" onclick="parseManualMut()" style="margin-top:4px">解析</button>
+        <button class="btn btn-sm btn-secondary" onclick="parseAlignManualMut()" style="margin-top:4px">解析</button>
       </div>
       <button class="btn btn-warn" onclick="detectAlignMutations()" style="margin-top:8px">识别突变位点</button>
       <div id="mutList" style="margin-top:8px;max-height:160px;overflow-y:auto"></div>
@@ -1160,7 +1352,7 @@ let ppiChains = [];
 let ppiChainRoles = {};
 let ppiChainColors = {};
 let ppiChainNames = {};
-let ppiIxnData = [];
+let ppiIxnData = [], ppiContacts = [];
 const PPI_CHAIN_PALETTE = ['#E38C8C','#6E93D6','#E0C060','#B58FD6','#8FC6E0','#5FB98F','#C0C0C8','#7F8FA6','#F0A35E','#A3D9A5'];
 
 // 配色板
@@ -1185,13 +1377,15 @@ const ppiHeavyDebounced=debounce(()=>{ if(currentTab==='ppi') renderPPI(); },260
 ['bg-ppi','pc-ppi','if-op-ppi','rad-ppi','lw-ppi','sop-ppi','hmode-ppi','lsize-ppi','focusop-ppi','explode-ppi','if-dist-ppi','hb-dist-ppi','hb-angle-ppi','sb-dist-ppi','hy-dist-ppi','pp-min-ppi','pp-max-ppi','pp-cos-min-ppi','pp-cos-max-ppi','pc-dist-ppi','pc-angle-ppi','ss-dist-ppi','xb-dist-ppi','xb-angle-ppi','vw-buffer-ppi'].forEach(id=>{if($(id)){$(id).oninput=PPI_LIGHT_IDS.has(id)?ppiLightDebounced:ppiHeavyDebounced;$(id).onchange=()=>{if(currentTab==='ppi')renderPPI()}}});
 
 function ppiLoad(f){
-  const r=new FileReader();
+  if(!f)return;const r=new FileReader();
   r.onload=()=>{try{
     if(ppiModel)viewer3d.removeModel(ppiModel);
-    ppiModel=viewer3d.addModel(r.result,/cif/i.test(f.name)?'cif':'pdb',{keepH:true});
+    ppiText=r.result;ppiFmt=/cif/i.test(f.name)?'cif':'pdb';ppiName=f.name;ppiHash='';ppiDataVer++;
+    sha256Text(ppiText).then(h=>{if(ppiText===r.result)ppiHash=h});
+    ppiModel=viewer3d.addModel(ppiText,ppiFmt,{keepH:true});
     normalizeHydrogens(ppiModel);
+    const all=ppiModel.selectedAtoms({});if(!all.length)throw new Error('文件中未解析到任何原子');
     savePpiOrig();
-    const all=ppiModel.selectedAtoms({});
     ppiChains=[...new Set(all.filter(a=>!a.hetflag).map(a=>a.chain||'_'))].sort();
     ppiChainRoles={};ppiChains.forEach((ch,i)=>{ppiChainRoles[ch]=i===0?'receptor':'ligand'});
     ppiChainColors={};ppiChains.forEach((ch,i)=>{ppiChainColors[ch]=PPI_CHAIN_PALETTE[i%PPI_CHAIN_PALETTE.length]});
@@ -1199,17 +1393,20 @@ function ppiLoad(f){
     ppiChainResN={};ppiChains.forEach(ch=>{const rs=new Set();all.forEach(a=>{if(!a.hetflag&&(a.chain||'_')===ch)rs.add(a.resi)});ppiChainResN[ch]=rs.size});
     ppiCacheKey='';ppiDrawKey='';
     ppiPairNet=null;const _ps=$('pairNetSvg');if(_ps)_ps.innerHTML='';const _pt=$('pairTableWrap');if(_pt){_pt.style.display='none';_pt.innerHTML=''}const _pm=$('pairNetSummary');if(_pm)_pm.innerHTML='';const _pe=$('btnPairExport');if(_pe)_pe.style.display='none';
-    ppiAf3Iptm=null;ppiAf3Pae=null;ppiAf3Meta=null;const _af=$('af3confInfo');if(_af)_af.innerHTML='';
+    ppiProResetForLoad();
+    $('drop-ppi').textContent=f.name;$('drop-ppi').classList.add('active');
     ppiBuildChainUI();
     ppiBuildSeq();
+    ppiProPopulateChainControls();ppiProRenderConfidence();
     $('hint').style.display='none';
     $('floatInfo').style.display='block';
     if(currentTab==='ppi'){renderPPI();viewer3d.zoomTo({});viewer3d.zoom(0.8);viewer3d.render()}
-  }catch(e){alert('解析失败: '+e.message)}};
+  }catch(e){alert('解析失败: '+e.message);console.error(e)}};
   r.readAsText(f);
 }
 function chainDisp(ch){const n=(ppiChainNames[ch]||'').trim();return n?n+' ('+ch+')':'Chain '+ch}
 function chainTag(ch){const n=(ppiChainNames[ch]||'').trim();return n?n:ch}
+function ppiIfaceAtomKey(a){return(a.chain||'_')+'|'+a.resi+'|'+(a.resn||'')}
 function ppiResLabel(a){return chainTag(a.chain||'_')+':'+(a.resn||'')+(a.resi||'')}
 function ppiBuildChainUI(){
   const grid=$('chainGrid-ppi');grid.innerHTML='';
@@ -1279,7 +1476,7 @@ function computePPI(){
   const recChains=ppiChains.filter(c=>ppiChainRoles[c]==='receptor');
   const ligChains=ppiChains.filter(c=>ppiChainRoles[c]==='ligand');
   const isRec=a=>recChains.includes(a.chain||'_');const isLig=a=>ligChains.includes(a.chain||'_');
-  ppiIxnData=[];ppiIfaceArr=[];ppiResMap={};ppiIfaceList=[];ppiIfaceDisp=[];ppiIfaceHidden=new Set();
+  ppiIxnData=[];ppiContacts=[];ppiIfaceArr=[];ppiResMap={};ppiIfaceList=[];ppiIfaceDisp=[];ppiIfaceHidden=new Set();
   prot.forEach(a=>{const k=(a.chain||'_')+'|'+a.resi+'|'+a.resn;(ppiResMap[k]=ppiResMap[k]||[]).push(a)});
   if(!recChains.length||!ligChains.length)return;
   const recA0=prot.filter(a=>isRec(a));const ligA0=prot.filter(a=>isLig(a));
@@ -1302,6 +1499,8 @@ function computePPI(){
   if(usePLDDT){const effSet=new Set(ppiIfaceArr.filter(bEff));const inEff=a=>effSet.has((a.chain||'_')+'|'+a.resi+'|'+a.resn);recA=recA0.filter(inEff);ligA=ligA0.filter(inEff)}
   ppiPlddtApplied=usePLDDT;
   if(!usePLDDT)ppiIfaceStats.eff=ppiIfaceStats.raw;
+  ppiContacts=alignContactResiduePairs(recA0,ligA0,ifCut);
+  if(usePLDDT){const effSet=new Set(ppiIfaceArr.filter(bEff));ppiContacts=ppiContacts.filter(c=>effSet.has(ppiIfaceAtomKey(c.a))&&effSet.has(ppiIfaceAtomKey(c.b)))}
   // 界面残基清单（供左侧面板展示与点击定位）；展示/高亮集 = 过滤生效时的有效残基，否则全部
   ppiIfaceDisp=usePLDDT?ppiIfaceArr.filter(bEff):ppiIfaceArr.slice();
   ppiIfaceList=ppiIfaceArr.map(k=>{const p=k.split('|');const b=resB[k];return{chain:p[0],resi:+p[1],resn:p[2],b:typeof b==='number'?b:null,eff:bEff(k),core:typeof b==='number'&&b>70}}).sort((x,y)=>x.chain<y.chain?-1:x.chain>y.chain?1:x.resi-y.resi);
@@ -1326,6 +1525,7 @@ function computePPI(){
   let recH=nativeH.filter(h=>isRec(h)),ligH=nativeH.filter(h=>isLig(h));
   if(usePLDDT){const effSet2=new Set(ppiIfaceArr.filter(bEff));const inEff2=a=>effSet2.has((a.chain||'_')+'|'+a.resi+'|'+a.resn);recH=recH.filter(inEff2);ligH=ligH.filter(inEff2)}
   ppiDetectAll({recA,ligA,recH,ligH,nativeH,showThisH,addIxn,isLig,collected:ppiIxnData,recTag:recChains[0]||'',ligTag:ligChains[0]||''});
+  if(typeof ppiProAfterCompute==='function')ppiProAfterCompute();
 }
 // ==================== 各类型互作检测（computePPI 与多链两两分析共用） ====================
 // ctx: {recA,ligA,recH,ligH,nativeH,showThisH,addIxn,isLig,collected,recTag,ligTag}
@@ -1400,8 +1600,8 @@ function ppiDetectAll(ctx){
 // ==================== 多链两两互作网络 ====================
 let ppiPairNet=null;
 // 计算任意两条链之间的互作统计（与主分析同一口径：同阈值、同 pLDDT 过滤、同去重规则）
-function computePairStats(chsA,chsB){
-  const all=ppiModel.selectedAtoms({});const prot=all.filter(a=>!a.hetflag);
+function computePairStats(chsA,chsB,model=ppiModel){
+  const all=model.selectedAtoms({});const prot=all.filter(a=>!a.hetflag);
   const inA=a=>chsA.includes(a.chain||'_'),inB=a=>chsB.includes(a.chain||'_');
   const A0=prot.filter(inA),B0=prot.filter(inB);
   const ifCut=num('if-dist-ppi',5.0);
@@ -1420,6 +1620,8 @@ function computePairStats(chsA,chsB){
   const raw=ifaceArr.length;
   const core=ifaceArr.filter(k=>typeof resB[k]==='number'&&resB[k]>70).length;
   const eff=usePLDDT?ifaceArr.filter(bEff).length:raw;
+  let contacts=alignContactResiduePairs(A0,B0,ifCut);
+  if(usePLDDT){const effSet=new Set(ifaceArr.filter(bEff));contacts=contacts.filter(c=>effSet.has(ppiIfaceAtomKey(c.a))&&effSet.has(ppiIfaceAtomKey(c.b)))}
   let recA=A0,ligA=B0;
   if(usePLDDT){const effSet=new Set(ifaceArr.filter(bEff));const inEff=a=>effSet.has((a.chain||'_')+'|'+a.resi+'|'+a.resn);recA=A0.filter(inEff);ligA=B0.filter(inEff)}
   const nativeH=all.filter(isHydrogen);const heavy=all.filter(isHeavy);
@@ -1448,7 +1650,7 @@ function computePairStats(chsA,chsB){
     const b=resB[k];const t=(typeof b!=='number')?'hi':(b>70?'hi':(b>=50?'mid':'lo'));
     (chsA.includes(k.split('|')[0])?sideA:sideB)[t]++;
   });
-  return{raw,eff,core,counts,total:collected.length,bsa,minD:isFinite(minD)?minD:null,sideA,sideB,looksPlddt,ifaceKeys:ifaceArr,ixns:collected};
+  return{raw,eff,core,counts,total:collected.length,bsa,minD:isFinite(minD)?minD:null,sideA,sideB,looksPlddt,ifaceKeys:ifaceArr,contacts,ixns:collected};
 }
 // 与「分析结论」同一判定口径：高=有效界面≥12 且特异性互作≥2 且 BSA≥500Å²；中=特异性≥1 且（界面≥4 或 BSA≥200Å²）
 // 低置信接触（无序区）：几何上有接触，但任一侧界面残基全部落在无序/低置信区（无 pLDDT>70 且 ≥70% 残基 pLDDT<50）——优先于高/中判定
@@ -1467,44 +1669,16 @@ function pairVerdict(s){
 }
 // AF3 summary_confidences（可选）：链对 ipTM / PAE_min 映射与全局指标
 let ppiAf3Iptm=null,ppiAf3Pae=null,ppiAf3Meta=null;
-function ppiLoadAf3Conf(f){
-  const r=new FileReader();
-  r.onload=()=>{try{
-    const j=JSON.parse(r.result);
-    const ids=j.chain_ids||j.chainIds;
-    const m=j.chain_pair_iptm;
-    if(!Array.isArray(ids)||!Array.isArray(m))throw new Error('缺少 chain_ids / chain_pair_iptm 字段（需为 AF3 summary_confidences_*.json）');
-    const uids=[...new Set(ids)];
-    const map={},paeMap={};
-    const mp=j.chain_pair_pae_min;
-    // 注意：AF3 的 chain_ids 是按残基/令牌重复的（长度可达数千），而 chain_pair_* 矩阵按唯一链编号，
-    // 因此必须用 uids（唯一链，保持出现顺序）做矩阵索引，否则只能读到自配对。
-    for(let i=0;i<uids.length;i++)for(let k=i+1;k<uids.length;k++){
-      const v=(typeof m[i][k]==='number')?m[i][k]:((typeof m[k][i]==='number')?m[k][i]:null);
-      if(v!==null)map[uids[i]+'|'+uids[k]]=v;
-      if(Array.isArray(mp)){
-        const p1=(typeof mp[i][k]==='number')?mp[i][k]:null,p2=(typeof mp[k][i]==='number')?mp[k][i]:null;
-        const pv=(p1!==null&&p2!==null)?Math.min(p1,p2):(p1!==null?p1:p2);
-        if(pv!==null)paeMap[uids[i]+'|'+uids[k]]=pv;
-      }
-    }
-    ppiAf3Iptm=map;
-    ppiAf3Pae=Object.keys(paeMap).length?paeMap:null;
-    ppiAf3Meta={iptm:j.iptm,ptm:j.ptm,ranking:j.ranking_score,fd:j.fraction_disordered};
-    const info=$('af3confInfo');
-    if(info)info.innerHTML='已载入 AF3 置信度：全局 ipTM='+(typeof j.iptm==='number'?j.iptm.toFixed(2):'—')+'，pTM='+(typeof j.ptm==='number'?j.ptm.toFixed(2):'—')+'，无序占比='+(typeof j.fraction_disordered==='number'?(j.fraction_disordered*100).toFixed(0)+'%':'—')+'（链对 ipTM'+(ppiAf3Pae?' 与 PAE 最小值':'')+'已并入两两分析）';
-    if(ppiModel&&ppiChains.length>=3)ppiRunPairwise();
-  }catch(e){alert('AF3 置信度 JSON 解析失败: '+e.message)}};
-  r.readAsText(f);
-}
+function ppiLoadAf3Conf(files){return ppiProLoadConfidence(files)}
 function ppiRunPairwise(){
   if(!ppiModel||ppiChains.length<3){alert('请先载入包含 3 条及以上链的结构');return}
+  restorePpiCoords();const confidence=ppiProAnalyzeConfidence();
   const pairs=[];
   for(let i=0;i<ppiChains.length;i++)for(let j=i+1;j<ppiChains.length;j++){
     const a=ppiChains[i],b=ppiChains[j];
     const stats=computePairStats([a],[b]);
     const v=pairVerdict(stats);
-    pairs.push({a,b,stats,verdict:v,direct:v.level==='high'||v.level==='medium',iptm:ppiAf3Iptm?(ppiAf3Iptm[a+'|'+b]??null):null,pae:ppiAf3Pae?(ppiAf3Pae[a+'|'+b]??null):null});
+    pairs.push({a,b,stats,verdict:v,direct:v.level==='high'||v.level==='medium',iptm:ppiAf3Iptm?(ppiAf3Iptm[a+'|'+b]??null):null,pae:ppiAf3Pae?(ppiAf3Pae[a+'|'+b]??null):null,ifacePae:confidence?alignPaeStats(stats.contacts,ppiProConf,confidence.mapping):null});
   }
   // 图分析：度、桥梁（两跳的公共邻居=桥接者）、间接互作、孤立链
   const deg={};ppiChains.forEach(c=>deg[c]=0);
@@ -1518,7 +1692,7 @@ function ppiRunPairwise(){
   const bridgeChains=[...new Set(indirect.flatMap(x=>x.via))];
   const isolated=ppiChains.filter(c=>deg[c]===0);
   ppiPairNet={pairs,deg,indirect,bridgeChains,isolated,chains:ppiChains.slice()};
-  ppiRenderPairNet();
+  ppiRenderPairNet();renderPPI();
 }
 function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function ppiRenderPairNet(){
@@ -1536,7 +1710,7 @@ function ppiRenderPairNet(){
   });
   direct.forEach(p=>{
     const A=posOf[p.a],B=posOf[p.b];const high=p.verdict.level==='high';
-    svg+='<line x1="'+A.x.toFixed(1)+'" y1="'+A.y.toFixed(1)+'" x2="'+B.x.toFixed(1)+'" y2="'+B.y.toFixed(1)+'" stroke="'+(high?'#22d3ee':'#94a3b8')+'" stroke-width="'+(high?3:1.5)+'" stroke-opacity="0.85"><title>'+escHtml(chainDisp(p.a))+' ↔ '+escHtml(chainDisp(p.b))+'（'+(high?'高可信度':'中等')+'，界面 '+p.stats.eff+' 残基）</title></line>';
+    svg+='<line x1="'+A.x.toFixed(1)+'" y1="'+A.y.toFixed(1)+'" x2="'+B.x.toFixed(1)+'" y2="'+B.y.toFixed(1)+'" stroke="'+(high?'#22d3ee':'#94a3b8')+'" stroke-width="'+(high?3:1.5)+'" stroke-opacity="0.85"><title>'+escHtml(chainDisp(p.a))+' ↔ '+escHtml(chainDisp(p.b))+'（'+(high?'几何界面充分':'几何界面中等')+'，界面 '+p.stats.eff+' 残基）</title></line>';
   });
   chains.forEach(c=>{
     const P=posOf[c];const col=ppiChainColors[c]||'#5FB98F';const isBridge=bridgeChains.includes(c);
@@ -1545,29 +1719,29 @@ function ppiRenderPairNet(){
     svg+='<text x="'+P.x.toFixed(1)+'" y="'+(P.y+3.5).toFixed(1)+'" text-anchor="middle" font-size="8.5" font-weight="700" fill="#0f172a">'+escHtml(chainTag(c).slice(0,6))+'</text>';
   });
   svg+='</svg>';
-  $('pairNetSvg').innerHTML=svg+'<div style="font-size:10px;color:#64748b;margin-top:3px">实线=直接互作（粗=高可信度，细=中等）；灰虚线=低置信接触（无序区，不计入直接互作）；橙色虚线圈=桥梁链；孤立点=未检出互作</div>';
+  $('pairNetSvg').innerHTML=svg+'<div style="font-size:10px;color:#64748b;margin-top:3px">实线=几何直接接触（粗=界面充分，细=界面中等）；灰虚线=低置信接触（无序区，不计入直接互作）；橙色虚线圈=桥梁链；孤立点=未检出互作</div>';
   // —— 两两统计表 ——
   const wrap=$('pairTableWrap');wrap.style.display='';
   const hasIptm=pairs.some(p=>typeof p.iptm==='number');
-  const hasPae=pairs.some(p=>typeof p.pae==='number');
-  let html='<table class="ixn-table"><thead><tr><th>链对</th><th>界面残基</th><th>特异性</th><th>接触对</th><th>BSA</th>'+(hasIptm?'<th>ipTM</th>':'')+(hasPae?'<th>PAE最小值(Å)</th>':'')+'<th>判定</th></tr></thead><tbody>';
+  const hasPae=pairs.some(p=>typeof p.pae==='number'),hasIfacePae=pairs.some(p=>p.ifacePae&&Number.isFinite(p.ifacePae.mean));
+  let html='<table class="ixn-table"><thead><tr><th>链对</th><th>界面残基</th><th>特异性</th><th>接触对</th><th>BSA</th>'+(hasIptm?'<th>ipTM</th>':'')+(hasPae?'<th>PAE最小值(Å)</th>':'')+(hasIfacePae?'<th>实际界面PAE均值(Å)</th>':'')+'<th>判定</th></tr></thead><tbody>';
   pairs.forEach(p=>{
     const s=p.stats;
-    const vtxt=p.verdict.level==='high'?'<span style="color:#22d3ee">直接·高</span>':(p.verdict.level==='medium'?'<span style="color:#f59e0b">直接·中</span>':(p.verdict.level==='lowconf'?'<span style="color:#94a3b8">低置信接触</span>':'<span style="color:#64748b">无直接</span>'));
+    const vtxt=p.verdict.level==='high'?'<span style="color:#22d3ee">直接·界面充分</span>':(p.verdict.level==='medium'?'<span style="color:#f59e0b">直接·界面中等</span>':(p.verdict.level==='lowconf'?'<span style="color:#94a3b8">低置信接触</span>':'<span style="color:#64748b">无直接</span>'));
     const ip=typeof p.iptm==='number'?'<span style="color:'+(p.iptm>=0.6?'#4ade80':(p.iptm>=0.3?'#fbbf24':'#f87171'))+'">'+p.iptm.toFixed(2)+'</span>':'—';
     const pa=typeof p.pae==='number'?'<span style="color:'+(p.pae<5?'#4ade80':(p.pae<15?'#fbbf24':'#f87171'))+'">'+p.pae.toFixed(1)+'</span>':'—';
-    html+='<tr><td>'+escHtml(chainTag(p.a))+' ↔ '+escHtml(chainTag(p.b))+'</td><td>'+s.eff+'/'+s.raw+'</td><td>'+p.verdict.strong+'</td><td>'+s.total+'</td><td>'+(s.bsa!==null?Math.round(s.bsa):'—')+'</td>'+(hasIptm?'<td>'+ip+'</td>':'')+(hasPae?'<td>'+pa+'</td>':'')+'<td>'+vtxt+'</td></tr>';
+    html+='<tr><td>'+escHtml(chainTag(p.a))+' ↔ '+escHtml(chainTag(p.b))+'</td><td>'+s.eff+'/'+s.raw+'</td><td>'+p.verdict.strong+'</td><td>'+s.total+'</td><td>'+(s.bsa!==null?Math.round(s.bsa):'—')+'</td>'+(hasIptm?'<td>'+ip+'</td>':'')+(hasPae?'<td>'+pa+'</td>':'')+(hasIfacePae?'<td>'+(p.ifacePae&&Number.isFinite(p.ifacePae.mean)?p.ifacePae.mean.toFixed(1)+' ('+p.ifacePae.mapped+'/'+p.ifacePae.n+')':'—')+'</td>':'')+'<td>'+vtxt+'</td></tr>';
   });
   html+='</tbody></table>';wrap.innerHTML=html;
   // —— 网络结论 ——
   let s='';
-  s+='<b style="color:#22d3ee">直接互作 '+direct.length+' 对</b>：'+(direct.length?direct.map(p=>escHtml(chainDisp(p.a))+' ↔ '+escHtml(chainDisp(p.b))+(p.verdict.level==='high'?'（高）':'（中）')).join('；'):'无')+'<br>';
+  s+='<b style="color:#22d3ee">直接互作 '+direct.length+' 对</b>：'+(direct.length?direct.map(p=>escHtml(chainDisp(p.a))+' ↔ '+escHtml(chainDisp(p.b))+(p.verdict.level==='high'?'（界面充分）':'（界面中等）')).join('；'):'无')+'<br>';
   if(lowPairs.length)s+='<b style="color:#94a3b8">低置信接触（无序区，不计入直接互作）</b>：'+lowPairs.map(p=>{const lows=(p.verdict.low||[]).map(i=>i===0?p.a:p.b);return escHtml(chainDisp(p.a))+' ↔ '+escHtml(chainDisp(p.b))+'（'+lows.map(c=>escHtml(chainTag(c))).join('、')+' 侧接触残基全部位于无序/低置信区）'}).join('；')+'<br>';
   if(bridgeChains.length)s+='<b style="color:#f59e0b">桥梁链</b>：'+bridgeChains.map(c=>escHtml(chainDisp(c))).join('、')+'<br>';
   if(indirect.length)s+='<b style="color:#c084fc">间接互作</b>：'+indirect.map(x=>escHtml(chainDisp(x.a))+' ↔ '+escHtml(chainDisp(x.b))+'（经 '+x.via.map(c=>escHtml(chainTag(c))).join('/')+' 桥接'+(x.minD!==null?'，最近距离 '+x.minD.toFixed(1)+' Å':'')+'）').join('；')+'<br>';
   if(isolated.length)s+='<b style="color:#64748b">未参与互作</b>：'+isolated.map(c=>escHtml(chainDisp(c))).join('、')+'<br>';
   if(!indirect.length&&!isolated.length&&direct.length===pairs.length)s+='<span style="color:#94a3b8">所有链两两均存在直接互作（全连接网络）。</span><br>';
-  s+='<span style="color:#64748b;font-size:10px">判定口径与「分析结论」一致：高=有效界面≥12 且特异性互作≥2 且 BSA≥500Å²；中=特异性≥1 且（界面≥4 或 BSA≥200Å²）；低置信=任一侧界面残基全部位于无序/低置信区（无 pLDDT>70 且 ≥70% pLDDT<50）。修改阈值后请重新运行。</span>';
+  s+='<span style="color:#64748b;font-size:10px">几何分级口径：界面充分=有效界面≥12 且特异性互作≥2 且 BSA≥500Å²；界面中等=特异性≥1 且（界面≥4 或 BSA≥200Å²）；低置信=任一侧界面残基全部位于无序/低置信区（无 pLDDT>70 且 ≥70% pLDDT<50）。修改阈值后请重新运行。</span>';
   $('pairNetSummary').innerHTML=s;
   $('btnPairExport').style.display='inline-block';
 }
@@ -1578,19 +1752,19 @@ function buildPairSciText(net){
   const lowPairs=pairs.filter(p=>p.verdict.level==='lowconf');
   const nonePairs=pairs.filter(p=>p.verdict.level==='none');
   const ipPairs=pairs.filter(p=>typeof p.iptm==='number');
-  const paePairs=pairs.filter(p=>typeof p.pae==='number');
+  const paePairs=pairs.filter(p=>typeof p.pae==='number'),ifacePaePairs=pairs.filter(p=>p.ifacePae&&Number.isFinite(p.ifacePae.mean));
   const ifCut=num('if-dist-ppi',5.0);
   const pld=on('plddt-ppi');
   const enName=c=>{const n=(ppiChainNames[c]||'').trim();return n?n+' (chain '+c+')':'chain '+c};
   const cap=s=>s.replace(/^./,ch=>ch.toUpperCase());
   const specEn=s=>{const parts=[];const push=(n,sin)=>{if(n)parts.push(n+' '+sin+(n>1?'s':''))};push(s.counts.HB,'hydrogen bond');push(s.counts.SB,'salt bridge');push(s.counts.HY,'hydrophobic contact');push(s.counts['ππ'],'π–π stacking interaction');push(s.counts['πCat'],'π–cation interaction');push(s.counts.SS,'disulfide bond');push(s.counts.XB,'halogen bond');return parts.length?parts.join(', '):'no detectable specific contacts'};
   const specCn=s=>{const parts=[];[['HB','氢键'],['SB','盐桥'],['HY','疏水接触'],['ππ','π-π 堆积'],['πCat','π-阳离子互作'],['SS','二硫键'],['XB','卤键']].forEach(([t,n])=>{if(s.counts[t])parts.push(s.counts[t]+' 对'+n)});return parts.length?parts.join('、'):'未检出特异性接触'};
-  const levelEn={high:'high-confidence',medium:'moderate-confidence'};
-  const levelCn={high:'高可信度',medium:'中等可信度'};
+  const levelEn={high:'an extensive geometric interface',medium:'a moderate geometric interface'};
+  const levelCn={high:'几何界面充分',medium:'几何界面中等'};
   // 低置信侧描述：namer 为命名函数（英文 enName / 中文 chainDisp）
   const lowDesc=(p,namer)=>{const lows=(p.verdict.low||[]);return{names:lows.map(i=>namer(i===0?p.a:p.b)),tot:lows.reduce((a,i)=>{const x=i===0?p.stats.sideA:p.stats.sideB;return a+x.hi+x.mid+x.lo},0),lo:lows.reduce((a,i)=>{const x=i===0?p.stats.sideA:p.stats.sideB;return a+x.lo},0)}};
   let en='Pairwise inter-chain interface analysis was performed across all '+chains.length+' chains (chains '+chains.join(', ')+') using a residue-level heavy-atom contact cutoff of '+ifCut+' Å'+(pld?', with pLDDT-based confidence filtering (interface residues with pLDDT > 50 retained; pLDDT > 70 defined as core interface residues)':'')+'. ';
-  direct.forEach(p=>{const s=p.stats;en+='The '+enName(p.a)+'–'+enName(p.b)+' interface comprised '+s.eff+' interface residues (buried surface area, BSA = '+(s.bsa!==null?Math.round(s.bsa)+' Å²':'not computed')+'), stabilized by '+specEn(s)+', consistent with a '+levelEn[p.verdict.level]+' direct interaction. '});
+  direct.forEach(p=>{const s=p.stats;en+='The '+enName(p.a)+'–'+enName(p.b)+' interface comprised '+s.eff+' interface residues (buried surface area, BSA = '+(s.bsa!==null?Math.round(s.bsa)+' Å²':'not computed')+'), stabilized by '+specEn(s)+', representing '+levelEn[p.verdict.level]+' in this structural model. '});
   lowPairs.forEach(p=>{const d=lowDesc(p,enName);en+='Although close contacts were detected between '+enName(p.a)+' and '+enName(p.b)+' ('+p.stats.raw+' interface residues within the contact cutoff), '+(d.names.length>1?'the contacting residues on both sides':'all '+d.tot+' contacting residues on the '+d.names[0]+' side')+' mapped entirely to disordered or low-confidence regions (pLDDT < 70'+(d.lo?', '+d.lo+' of them even below 50':'')+'), indicating that these contacts most likely reflect stochastic placement of flexible segments rather than a specific binding interface; they were therefore not classified as a direct interaction. '});
   nonePairs.forEach(p=>{en+='No significant direct contact was observed between '+enName(p.a)+' and '+enName(p.b)+(p.stats.minD!==null?' (minimum inter-chain heavy-atom distance ≈ '+p.stats.minD.toFixed(1)+' Å)':'')+'. '});
   indirect.forEach(x=>{en+='Notably, '+x.via.map(enName).join(' and ')+' formed direct interfaces with both '+enName(x.a)+' and '+enName(x.b)+', indicating that '+x.via.map(enName).join('/')+' acts as a bridging (adaptor) subunit that mediates an indirect interaction between '+enName(x.a)+' and '+enName(x.b)+'. '});
@@ -1601,12 +1775,13 @@ function buildPairSciText(net){
     if(ipPairs.every(p=>p.iptm<0.6))en+='All pairwise ipTM values fell below the commonly used 0.6 confidence threshold, indicating low model confidence for the predicted interfaces; experimental validation is therefore essential. ';
     else if(ipPairs.some(p=>p.iptm<0.6))en+='Chain pairs with ipTM below 0.6 should be regarded as low-confidence predictions requiring experimental validation. ';
   }
+  if(ifacePaePairs.length)en+='For the detected residue contacts, bidirectional interface PAE means were '+ifacePaePairs.map(p=>enName(p.a)+'–'+enName(p.b)+' = '+p.ifacePae.mean.toFixed(1)+' Å ('+p.ifacePae.mapped+'/'+p.ifacePae.n+' contacts mapped)').join(', ')+'. ';
   if(paePairs.length){
-    en+='Chain-pair minimum PAE values were '+paePairs.map(p=>enName(p.a)+'–'+enName(p.b)+' ≈ '+p.pae.toFixed(1)+' Å').join(', ')+' (lower values indicate more confident relative chain placement; values below 5 Å are considered highly confident). ';
+    en+='Chain-pair minimum PAE values were '+paePairs.map(p=>enName(p.a)+'–'+enName(p.b)+' ≈ '+p.pae.toFixed(1)+' Å').join(', ')+' (lower values indicate smaller predicted relative-position error; PAE is not experimental accuracy). ';
   }
   en+='(Automated geometry-based assessment; experimental validation is recommended.)';
   let cn='对全部 '+chains.length+' 条链（'+chains.map(c=>chainDisp(c)).join('、')+'）进行了两两界面分析（残基级重原子接触 ≤'+ifCut+' Å'+(pld?'，并经 pLDDT 置信度过滤：保留 pLDDT>50 的界面残基，pLDDT>70 定义为核心残基':'')+'）。';
-  direct.forEach(p=>{const s=p.stats;cn+=chainDisp(p.a)+' 与 '+chainDisp(p.b)+' 之间形成含 '+s.eff+' 个界面残基的直接界面（埋藏表面积 BSA = '+(s.bsa!==null?Math.round(s.bsa)+' Å²':'未计算')+'），由'+specCn(s)+'维系，判定为'+levelCn[p.verdict.level]+'直接互作。'});
+  direct.forEach(p=>{const s=p.stats;cn+=chainDisp(p.a)+' 与 '+chainDisp(p.b)+' 之间形成含 '+s.eff+' 个界面残基的直接界面（埋藏表面积 BSA = '+(s.bsa!==null?Math.round(s.bsa)+' Å²':'未计算')+'），由'+specCn(s)+'维系，几何上属于'+levelCn[p.verdict.level]+'的模型内直接接触。'});
   lowPairs.forEach(p=>{const d=lowDesc(p,c=>chainDisp(c));cn+='尽管在 '+chainDisp(p.a)+' 与 '+chainDisp(p.b)+' 之间检测到近距离接触（接触界面上共 '+p.stats.raw+' 个残基），但'+(d.names.length>1?'双侧接触残基':d.names[0]+' 侧全部 '+d.tot+' 个接触残基')+'均位于无序/低置信区（pLDDT 均低于 70'+(d.lo?'，其中 '+d.lo+' 个低于 50':'')+'），提示这些接触更可能来自柔性区段的随机摆放而非特异性结合界面，故不计入直接互作。'});
   nonePairs.forEach(p=>{cn+=chainDisp(p.a)+' 与 '+chainDisp(p.b)+' 之间未检出显著直接接触'+(p.stats.minD!==null?'（最近链间重原子距离 ≈'+p.stats.minD.toFixed(1)+' Å）':'')+'。'});
   indirect.forEach(x=>{cn+='值得注意的是，'+x.via.map(c=>chainDisp(c)).join('、')+' 同时与 '+chainDisp(x.a)+' 和 '+chainDisp(x.b)+' 形成直接界面，提示其作为桥梁（衔接）亚基介导了 '+chainDisp(x.a)+' 与 '+chainDisp(x.b)+' 之间的间接互作。'});
@@ -1617,8 +1792,9 @@ function buildPairSciText(net){
     if(ipPairs.every(p=>p.iptm<0.6))cn+='所有链对 ipTM 均低于常用的 0.6 置信阈值，提示预测界面的模型置信度偏低，实验验证尤为必要。';
     else if(ipPairs.some(p=>p.iptm<0.6))cn+='其中 ipTM 低于 0.6 的链对应视为低置信预测，需实验验证。';
   }
+  if(ifacePaePairs.length)cn+='实际检出接触的双向界面 PAE 均值为 '+ifacePaePairs.map(p=>chainDisp(p.a)+' ↔ '+chainDisp(p.b)+' = '+p.ifacePae.mean.toFixed(1)+' Å（映射 '+p.ifacePae.mapped+'/'+p.ifacePae.n+' 对）').join('，')+'。';
   if(paePairs.length){
-    cn+='链对最小 PAE 分别为 '+paePairs.map(p=>chainDisp(p.a)+' ↔ '+chainDisp(p.b)+' ≈ '+p.pae.toFixed(1)+' Å').join('，')+'（值越小表示链间相对定位越确定，<5 Å 为高置信）。';
+    cn+='链对最小 PAE 分别为 '+paePairs.map(p=>chainDisp(p.a)+' ↔ '+chainDisp(p.b)+' ≈ '+p.pae.toFixed(1)+' Å').join('，')+'（值越小表示链间相对位置的预测误差越小；PAE 不是实验正确率）。';
   }
   cn+='（基于几何规则的自动化评估，结论需结合实验数据验证。）';
   return {en,cn};
@@ -1629,23 +1805,26 @@ function exportPairwiseTxt(){
   const direct=net.pairs.filter(p=>p.direct);
   const L=[];
   L.push('========== ProLigView 多链互作网络分析报告 ==========');
+  L.push('程序版本: '+PROLIGVIEW_VERSION);
   L.push('生成时间: '+new Date().toLocaleString());
+  L.push('结构文件: '+(ppiName||'—')+'；SHA-256: '+(ppiHash||'计算中／不可用'));
   L.push('链数: '+net.chains.length+'（'+net.chains.map(c=>chainDisp(c)).join('、')+'）');
   L.push('统一口径: 界面=链间重原子 ≤'+num('if-dist-ppi',5.0)+'Å（残基级）；pLDDT>50 过滤'+(on('plddt-ppi')?'开启':'关闭')+'；互作按残基对去重计数；低置信=任一侧界面残基全部位于无序/低置信区（无 pLDDT>70 且 ≥70% pLDDT<50），不计入直接互作');
   L.push('');
   L.push('[两两互作统计]');
   const hasIptmX=net.pairs.some(p=>typeof p.iptm==='number');
-  const hasPaeX=net.pairs.some(p=>typeof p.pae==='number');
-  L.push('链对\t界面残基(有效/原始)\t核心\t特异性互作\t接触对\tBSA(Å²)\t最近距离(Å)'+(hasIptmX?'\tipTM':'')+(hasPaeX?'\tPAE最小值(Å)':'')+'\t判定');
-  net.pairs.forEach(p=>{const s=p.stats;L.push(chainTag(p.a)+'↔'+chainTag(p.b)+'\t'+s.eff+'/'+s.raw+'\t'+s.core+'\t'+p.verdict.strong+'\t'+s.total+'\t'+(s.bsa!==null?Math.round(s.bsa):'—')+'\t'+(s.minD!==null?s.minD.toFixed(2):'—')+(hasIptmX?'\t'+(typeof p.iptm==='number'?p.iptm.toFixed(2):'—'):'')+(hasPaeX?'\t'+(typeof p.pae==='number'?p.pae.toFixed(1):'—'):'')+'\t'+(p.verdict.level==='high'?'直接·高':p.verdict.level==='medium'?'直接·中':p.verdict.level==='lowconf'?'低置信接触(无序区)':'无直接'))});
+  const hasPaeX=net.pairs.some(p=>typeof p.pae==='number'),hasIfacePaeX=net.pairs.some(p=>p.ifacePae&&Number.isFinite(p.ifacePae.mean));
+  L.push('链对\t界面残基(有效/原始)\t核心\t特异性互作\t接触对\tBSA(Å²)\t最近距离(Å)'+(hasIptmX?'\tipTM':'')+(hasPaeX?'\tPAE最小值(Å)':'')+(hasIfacePaeX?'\t实际界面PAE均值(Å)\t映射接触':'')+'\t判定');
+  net.pairs.forEach(p=>{const s=p.stats;L.push(chainTag(p.a)+'↔'+chainTag(p.b)+'\t'+s.eff+'/'+s.raw+'\t'+s.core+'\t'+p.verdict.strong+'\t'+s.total+'\t'+(s.bsa!==null?Math.round(s.bsa):'—')+'\t'+(s.minD!==null?s.minD.toFixed(2):'—')+(hasIptmX?'\t'+(typeof p.iptm==='number'?p.iptm.toFixed(2):'—'):'')+(hasPaeX?'\t'+(typeof p.pae==='number'?p.pae.toFixed(1):'—'):'')+(hasIfacePaeX?'\t'+(p.ifacePae&&Number.isFinite(p.ifacePae.mean)?p.ifacePae.mean.toFixed(2):'—')+'\t'+(p.ifacePae?p.ifacePae.mapped+'/'+p.ifacePae.n:'—'):'')+'\t'+(p.verdict.level==='high'?'直接·界面充分':p.verdict.level==='medium'?'直接·界面中等':p.verdict.level==='lowconf'?'低置信接触(无序区)':'无直接'))});
   L.push('');
   L.push('[网络结论]');
-  L.push('直接互作: '+(direct.length?direct.map(p=>chainDisp(p.a)+' ↔ '+chainDisp(p.b)+(p.verdict.level==='high'?'（高可信度）':'（中等）')).join('；'):'无'));
+  L.push('直接互作: '+(direct.length?direct.map(p=>chainDisp(p.a)+' ↔ '+chainDisp(p.b)+(p.verdict.level==='high'?'（几何界面充分）':'（几何界面中等）')).join('；'):'无'));
   const lowPairsX=net.pairs.filter(p=>p.verdict.level==='lowconf');
   L.push('低置信接触(无序区，不计入直接互作): '+(lowPairsX.length?lowPairsX.map(p=>{const lows=(p.verdict.low||[]).map(i=>i===0?p.a:p.b);return chainDisp(p.a)+' ↔ '+chainDisp(p.b)+'（'+lows.map(chainTag).join('、')+' 侧接触残基全部位于无序/低置信区）'}).join('；'):'无'));
   L.push('桥梁链: '+(net.bridgeChains.length?net.bridgeChains.map(c=>chainDisp(c)).join('、'):'无'));
   L.push('间接互作: '+(net.indirect.length?net.indirect.map(x=>chainDisp(x.a)+' ↔ '+chainDisp(x.b)+'（经 '+x.via.map(chainTag).join('/')+' 桥接）').join('；'):'无'));
   L.push('未参与互作: '+(net.isolated.length?net.isolated.map(c=>chainDisp(c)).join('、'):'无'));
+  L.push(...ppiProExtendedReportLines());
   L.push('');
   L.push('[SCI Results 描述 (English)]');
   L.push(en);
@@ -1673,6 +1852,7 @@ function renderPPI(){
   // 样式每次刷新（便宜），注意顺序：卡通底色 → 链着色 → 界面残基棒（后者覆盖前者）
   viewer3d.setStyle({model:ppiModel,hetflag:false},{cartoon:{color:pc,opacity:baseOp,arrows:true,style:'rectangle',thickness:0.4}});
   ppiChains.forEach((ch,i)=>{viewer3d.setStyle({model:ppiModel,hetflag:false,chain:ch},{cartoon:{color:ppiChainColors[ch]||PPI_CHAIN_PALETTE[i%PPI_CHAIN_PALETTE.length],opacity:baseOp,arrows:true,style:'rectangle',thickness:0.4}})});
+  if(ppiProColorMode==='plddt')viewer3d.setStyle({model:ppiModel,hetflag:false},{cartoon:{colorfunc:proPlddtColor,opacity:baseOp,arrows:true,style:'rectangle',thickness:.4}});
   // 序列条注释的 3D 着色：链着色之后、界面覆盖之前（界面高亮优先级更高；随 PNG/GIF 导出）
   if(ppiSeqAnnots&&ppiSeqAnnots.length)ppiSeqAnnots.forEach(an=>{
     if(!an.show3D)return;
@@ -1687,7 +1867,7 @@ function renderPPI(){
     ppiIfaceVisible().forEach(k=>{const[c,i]=k.split('|');(byChain[c]=byChain[c]||[]).push(+i)});
     Object.entries(byChain).forEach(([c,resis])=>{
       const col=ppiChainColors[c]||PPI_CHAIN_PALETTE[ppiChains.indexOf(c)%PPI_CHAIN_PALETTE.length];
-      const cart={color:col,opacity:ifOp,arrows:true,style:'rectangle',thickness:0.4};
+      const cart=ppiProColorMode==='plddt'?{colorfunc:proPlddtColor,opacity:ifOp,arrows:true,style:'rectangle',thickness:.4}:{color:col,opacity:ifOp,arrows:true,style:'rectangle',thickness:0.4};
       const sel={model:ppiModel,chain:c==='_'?'':c,resi:resis,hetflag:false};
       if(pocket){
         viewer3d.setStyle({model:sel.model,chain:sel.chain,resi:sel.resi,hetflag:false,elem:['N','O','S']},{cartoon:cart,stick:{radius:resStickR,colorscheme:'Jmol'}});
@@ -1697,8 +1877,9 @@ function renderPPI(){
       }
     });
   }
+  if(typeof ppiProApplyDisplayState==='function')ppiProApplyDisplayState();
   // 形状与标签只在计算结果或标签参数变化时重建（虚线/标签创建是最大开销）
-  const dk=ck+'|'+(on('label-ppi')?1:0)+'|'+num('lsize-ppi',11)+'|'+bg+'|'+(on('surf-ppi')?1:0)+'|'+num('lw-ppi',3)+'|'+['HB','SB','HY','PP','PC','SS','XB','VW'].map(c=>on('hl-'+c+'-ppi')?1:0).join('')+'|'+num('explode-ppi',0)+'|'+(on('surfcut-ppi')?1:0)+'|'+[...ppiIfaceHidden].join(';');
+  const dk=ck+'|'+(on('label-ppi')?1:0)+'|'+num('lsize-ppi',11)+'|'+bg+'|'+(on('surf-ppi')?1:0)+'|'+num('lw-ppi',3)+'|'+['HB','SB','HY','PP','PC','SS','XB','VW'].map(c=>on('hl-'+c+'-ppi')?1:0).join('')+'|'+num('explode-ppi',0)+'|'+(on('surfcut-ppi')?1:0)+'|'+[...ppiIfaceHidden].join(';')+'|'+ppiProOverlayVer;
   let ppiRebuilt=false;
   if(dk!==ppiDrawKey){
     ppiRebuilt=true;
@@ -1733,6 +1914,7 @@ function renderPPI(){
       const lcol=dark?'#e2e8f0':'#0f172a';const lbg=dark?'#0f172a':'#ffffff';const fs=num('lsize-ppi',11);
       ppiIfaceVisible().forEach(k=>{const atoms=ppiResMap[k]||[];const ca=atoms.find(a=>(a.atom||'').trim()==='CA')||atoms[0];if(ca)viewer3d.addLabel(k.split('|')[1]+k.split('|')[2],{position:pos(ca),fontSize:fs,fontColor:lcol,backgroundColor:lbg,backgroundOpacity:.85,borderColor:'#475569',borderThickness:.5,inFront:true})});
     }
+    if(typeof ppiProDrawOverlays==='function')ppiProDrawOverlays();
   }
   // 表面透明度快速通道：仅改材质 opacity，不重建表面（VWS 重建开销大，拖动滑块时明显卡顿）
   if(on('surf-ppi')&&!ppiRebuilt){
@@ -1753,7 +1935,8 @@ function ppiUpdateStatsTable(){
     +'#'+ppiIfaceList.map(r=>r.chain+':'+r.resi+':'+r.resn+':'+(r.eff?1:0)+':'+(r.core?1:0)+(r.b!==null?':'+r.b:'')).join('~')
     +'#'+[...ppiIfaceHidden].join(';')
     +'#'+ppiIfaceStats.raw+':'+ppiIfaceStats.eff+':'+ppiIfaceStats.core
-    +'#'+ppiChains.map(c=>c+':'+(ppiChainColors[c]||'')+':'+(ppiChainNames[c]||'')).join(',');
+    +'#'+ppiChains.map(c=>c+':'+(ppiChainColors[c]||'')+':'+(ppiChainNames[c]||'')).join(',')
+    +'#'+(ppiProConf?ppiProConf.files.join(','):'');
   if(_domKey===ppiDomKey)return;
   ppiDomKey=_domKey;
   const count=t=>ppiIxnData.filter(x=>x.type===t).length;
@@ -1778,8 +1961,8 @@ function ppiUpdateStatsTable(){
   const wrap=$('ixnTableWrap-ppi');if(!ppiIxnData.length){wrap.innerHTML='<div class="ixn-empty">暂无互作数据</div>';return}
   const typeMap={'HB':'氢键','SB':'盐桥','HY':'疏水','ππ':'π-π','πCat':'π-Cat','SS':'二硫','XB':'卤键','vdW':'vdW'};
   const colorMap={'HB':'#facc15','SB':'#f97316','HY':'#a3a3a3','ππ':'#22c55e','πCat':'#38bdf8','SS':'#ef4444','XB':'#06b6d4','vdW':'#c084fc'};
-  let html='<table class="ixn-table"><thead><tr><th>类型</th><th>链A</th><th>残基A</th><th>链B</th><th>残基B</th><th>详情</th></tr></thead><tbody>';
-  ppiIxnData.forEach((ix,i)=>{const a1=ix.a1,a2=ix.a2;const resA=(a1.resn||'')+(a1.resi||''),resB=(a2.resn||'')+(a2.resi||'');const chA=chainTag(a1.chain||'_'),chB=chainTag(a2.chain||'_');html+='<tr onclick="ppiFocusIxn('+i+')" style="border-left:3px solid '+colorMap[ix.type]+'"><td><span class="badge" style="background:'+colorMap[ix.type]+'20;color:'+colorMap[ix.type]+';border:1px solid '+colorMap[ix.type]+'">'+typeMap[ix.type]+'</span></td><td>'+chA+'</td><td>'+resA+'</td><td>'+chB+'</td><td>'+resB+'</td><td style="font-size:10px;color:#94a3b8">'+ix.detail+'</td></tr>'});
+  let html='<table class="ixn-table"><thead><tr><th>类型</th><th>链A</th><th>残基A</th><th>链B</th><th>残基B</th><th>详情</th><th>双向PAE(Å)</th></tr></thead><tbody>';
+  ppiIxnData.forEach((ix,i)=>{const a1=ix.a1,a2=ix.a2;const resA=(a1.resn||'')+(a1.resi||''),resB=(a2.resn||'')+(a2.resi||'');const chA=chainTag(a1.chain||'_'),chB=chainTag(a2.chain||'_');html+='<tr onclick="ppiFocusIxn('+i+')" style="border-left:3px solid '+colorMap[ix.type]+'"><td><span class="badge" style="background:'+colorMap[ix.type]+'20;color:'+colorMap[ix.type]+';border:1px solid '+colorMap[ix.type]+'">'+typeMap[ix.type]+'</span></td><td>'+chA+'</td><td>'+resA+'</td><td>'+chB+'</td><td>'+resB+'</td><td style="font-size:10px;color:#94a3b8">'+ix.detail+'</td><td>'+(function(){const p=ppiProIxnPae(ix);return p===null?'—':p.toFixed(2)})()+'</td></tr>'});
   html+='</tbody></table>';wrap.innerHTML=html;
 }
 // ==================== 结论生成 ====================
@@ -1790,7 +1973,8 @@ function ppiUpdateConclusion(){
   const _ck=ppiIxnData.map(ix=>ix.type+'|'+chainTag(ix.a1.chain||'_')+':'+ix.a1.resi+'|'+chainTag(ix.a2.chain||'_')+':'+ix.a2.resi).join('~')
     +'#'+ppiIfaceStats.raw+':'+ppiIfaceStats.eff+':'+ppiIfaceStats.core
     +'#'+num('if-dist-ppi',5.0)+'|'+(on('plddt-ppi')?1:0)+'|'+(ppiPlddtApplied?1:0)+'|'+(typeof ppiBsa==='number'?Math.round(ppiBsa):'-')
-    +'#'+(ppiChainNames?JSON.stringify(ppiChainNames):'');
+    +'#'+(ppiChainNames?JSON.stringify(ppiChainNames):'')
+    +'#'+(ppiProConf?ppiProConf.files.join(','):'')+'#'+(ppiProMulti?ppiProMulti.time:'');
   if(_ck===ppiConclKey)return;
   ppiConclKey=_ck;
   const recChains=ppiChains.filter(c=>ppiChainRoles[c]==='receptor');
@@ -1813,16 +1997,16 @@ function ppiUpdateConclusion(){
   // 多指标综合判定：有效界面残基 + 特异性互作对数 + BSA（参考：≥12 残基 / ≥2 对 / ≥500 Å²）
   let verdict;
   if(eff>=12&&strong>=2&&(bsaNum===null||bsaNum>=500))
-    verdict='界面规模充足（有效界面 '+eff+' 残基'+(bsaNum!==null?'，BSA '+Math.round(bsaNum)+' Å²':'')+'），特异性互作 '+strong+' 对，判定为<b>高可信度互作</b>。';
+    verdict='几何界面规模充分（有效界面 '+eff+' 残基'+(bsaNum!==null?'，BSA '+Math.round(bsaNum)+' Å²':'')+'），特异性几何候选 '+strong+' 对；这是<b>结构模型中的直接接触候选</b>，不是实验互作证据。';
   else if(strong>=1&&(eff>=4||(bsaNum!==null&&bsaNum>=200)))
-    verdict='存在 '+strong+' 对特异性互作，但界面规模有限（有效界面 '+eff+' 残基'+(bsaNum!==null?'，BSA '+Math.round(bsaNum)+' Å²':'')+'），互作证据<b>中等偏弱</b>，建议重点核查特异性位点并结合实验验证。';
+    verdict='存在 '+strong+' 对特异性几何候选，但界面规模有限（有效界面 '+eff+' 残基'+(bsaNum!==null?'，BSA '+Math.round(bsaNum)+' Å²':'')+'），几何支持<b>中等或偏弱</b>，建议核查位点并实验验证。';
   else
     verdict='未检出足够的特异性互作与界面规模（有效界面 '+eff+' 残基，特异性互作 '+strong+' 对'+(bsaNum!==null?'，BSA '+Math.round(bsaNum)+' Å²':'')+'），互作证据<b>不足</b>。';
-  const bsaLine=bsaNum!==null?'<b style="color:#22d3ee">BSA 埋藏面积</b>：'+Math.round(bsaNum)+' Å²（参考：&lt;500 弱/瞬态，500–1500 中等，&gt;1500 强）。<br>':'';
+  const bsaLine=bsaNum!==null?'<b style="color:#22d3ee">BSA 埋藏面积</b>：'+Math.round(bsaNum)+' Å²；仅描述界面埋藏规模，不能单独推断亲和力或互作强弱。<br>':'';
   const noH=!ppiModel.selectedAtoms({}).some(isHydrogen);
   el.innerHTML=
     '<b style="color:#22d3ee">界面概况</b>：受体链 '+recChains.map(chainDisp).join(',')+' ↔ 配体链 '+ligChains.map(chainDisp).join(',')+'；有效界面残基 '+eff+' 个（原始 '+ppiIfaceStats.raw+'，核心 pLDDT>70 共 '+ppiIfaceStats.core+'），接触对 '+ppiIxnData.length+' 对（按残基对去重）。<br>'+
-    bsaLine+
+    bsaLine+ppiProConclusionHtml()+
     '<b style="color:#22d3ee">作用力构成</b>：'+(parts.length?parts.join('，'):'无')+'。<br>'+
     '<b style="color:#22d3ee">关键残基</b>（接触频次 Top5）：'+(top.length?top.join('，'):'无')+'。<br>'+
     (spec.length?'<b style="color:#22d3ee">特异性互作</b>（前 '+Math.min(8,specN)+' 项）：'+spec.join('；')+'<br>':'')+
@@ -1843,7 +2027,10 @@ function exportConclusionTxt(){
   const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5);
   const L=[];
   L.push('========== ProLigView PPI 分析报告 ==========');
+  L.push('程序版本: '+PROLIGVIEW_VERSION);
   L.push('生成时间: '+new Date().toLocaleString());
+  L.push('结构文件: '+(ppiName||'—'));
+  L.push('结构 SHA-256: '+(ppiHash||'计算中／不可用'));
   L.push('受体链: '+(recChains.map(chainDisp).join(',')||'-')+'  |  配体链: '+(ligChains.map(chainDisp).join(',')||'-'));
   L.push('统一口径: 界面=链间重原子 ≤'+num('if-dist-ppi',5.0)+'Å（残基级）；pLDDT>50 过滤'+(on('plddt-ppi')?'开启':'关闭')+'；互作按残基对去重计数');
   L.push('');
@@ -1851,7 +2038,7 @@ function exportConclusionTxt(){
   L.push('原始界面残基: '+ppiIfaceStats.raw);
   L.push('有效界面残基(pLDDT>50): '+ppiIfaceStats.eff);
   L.push('核心界面残基(pLDDT>70): '+ppiIfaceStats.core);
-  L.push('BSA 埋藏面积: '+(bsaNum!==null?Math.round(bsaNum)+' Å²':'未计算')+'  (参考: <500 弱/瞬态, 500-1500 中等, >1500 强)');
+  L.push('BSA 埋藏面积: '+(bsaNum!==null?Math.round(bsaNum)+' Å²':'未计算')+'（Shrake–Rupley 近似；不能单独推断亲和力）');
   L.push('');
   L.push('[互作统计]（残基对）');
   order.forEach(t=>L.push(IXN_TYPE_CN[t]+': '+c(t)+' 对'));
@@ -1861,13 +2048,14 @@ function exportConclusionTxt(){
   top.forEach(([k,v])=>L.push(k+' — '+v+' 次接触'));
   L.push('');
   L.push('[互作统计详情]（全部接触对）');
-  L.push('类型\t链A:残基A\t链B:残基B\t详情\t距离(Å)');
+  L.push('类型\t链A:残基A\t链B:残基B\t详情\t距离(Å)\t双向PAE(Å)');
   ppiIxnData.forEach(ix=>{
-    L.push(IXN_TYPE_CN[ix.type]+'\t'+ppiResLabel(ix.a1)+'\t'+ppiResLabel(ix.a2)+'\t'+ix.detail+'\t'+(typeof ix.score==='number'?ix.score.toFixed(2):''));
+    const pae=ppiProIxnPae(ix);L.push(IXN_TYPE_CN[ix.type]+'\t'+ppiResLabel(ix.a1)+'\t'+ppiResLabel(ix.a2)+'\t'+ix.detail+'\t'+(typeof ix.score==='number'?ix.score.toFixed(2):'')+'\t'+(pae===null?'—':pae.toFixed(2)));
   });
+  L.push(...ppiProExtendedReportLines());
   L.push('');
   L.push('[综合评估]');
-  L.push(el.textContent.trim());
+  L.push((el.innerText||el.textContent).trim());
   L.push('');
   L.push('注: 本报告为基于几何规则的自动化评估，仅供参考，需结合实验数据验证。');
   const blob=new Blob([L.join('\n')],{type:'text/plain;charset=utf-8;'});
@@ -1937,7 +2125,7 @@ function ppiRenderSeqBar(){
     t.onclick=()=>{ppiSeqChain=ch;ppiSeqSel=null;ppiRenderSeqBar()};
     tabs.appendChild(t);
   });
-  const ifaceSet=new Set((ppiIfaceList||[]).map(r=>r.chain+'|'+r.resi));
+  const ifaceSet=new Set((ppiIfaceDisp||[]).map(k=>{const p=k.split('|');return p[0]+'|'+p[1]}));
   strip.innerHTML='';
   ppiSeqData[ppiSeqChain].forEach((r,idx)=>{
     const s=document.createElement('span');
@@ -1971,8 +2159,9 @@ function ppiSeqHover(chain,r){
   ppiSeqClearHover(true);
   if(!viewer3d||currentTab!=='ppi')return;
   try{
-    ppiSeqHoverShape=viewer3d.addSphere({center:r.ca,radius:2.0,color:'#facc15'});
-    ppiSeqHoverLabel=viewer3d.addLabel(chainTag(chain)+':'+r.resn+r.resi,{position:r.ca,fontSize:12,fontColor:'#0f172a',backgroundColor:'#facc15',backgroundOpacity:.9,inFront:true});
+    const current=atomsOfResidue(ppiModel,chain,r.resi),ca=current.find(a=>(a.atom||'').trim()==='CA')||current[0],center=ca?pos(ca):r.ca;
+    ppiSeqHoverShape=viewer3d.addSphere({center,radius:2.0,color:'#facc15'});
+    ppiSeqHoverLabel=viewer3d.addLabel(chainTag(chain)+':'+r.resn+r.resi,{position:center,fontSize:12,fontColor:'#0f172a',backgroundColor:'#facc15',backgroundOpacity:.9,inFront:true});
     viewer3d.render();
   }catch(e){}
 }
@@ -2039,6 +2228,8 @@ let alignMutChains=[],alignNameWT='',alignNameMut='';
 let alignChainInfoWT={},alignChainInfoMut={},alignAliasesWT={},alignAliasesMut={};
 let alignSharedInterfaces=[],alignRefOnlyInterfaces=[],alignMutOnlyInterfaces=[],alignClashes=[];
 let alignComplexHighlight='',alignComplexAnalyzed=false;
+let alignHashWT='',alignHashMut='';
+let proColorMode='default',proOverlayVer=0,proDisplay=null,proPaletteMode='default';
 let alignConfWT=null,alignConfMut=null,alignComplexConfidence=null;
 let alignRefContacts=[],alignMobContacts=[];
 function alignEmptyConfidence(){return{files:[],sources:{},pae:null,maxPae:null,iptm:null,ptm:null,rankingScore:null,chainPairIptm:null,chainPairPaeMin:null,tokenChainIds:null,tokenResIds:null,atomChainIds:null,hasClash:null,warnings:[]}}
@@ -2146,7 +2337,7 @@ function alignLoadFile(f,label){
     showBusy('正在解析 '+f.name+' …');await uiTick();
     const isWT=label==='WT';
     const fmt=/cif/i.test(f.name)?'cif':'pdb';
-    if(isWT){alignTextWT=r.result;alignFmtWT=fmt;alignNameWT=f.name}else{alignTextMut=r.result;alignFmtMut=fmt;alignNameMut=f.name;alignCumRT=null}
+    if(isWT){alignTextWT=r.result;alignFmtWT=fmt;alignNameWT=f.name;alignHashWT='';sha256Text(r.result).then(h=>{if(alignTextWT===r.result)alignHashWT=h})}else{alignTextMut=r.result;alignFmtMut=fmt;alignNameMut=f.name;alignCumRT=null;alignHashMut='';sha256Text(r.result).then(h=>{if(alignTextMut===r.result)alignHashMut=h})}
     alignDataVer++;alignResetComplexAnalysis();alignHasAligned=false;
     if(isWT){if(alignModelWT)viewer3d.removeModel(alignModelWT);alignModelWT=viewer3d.addModel(r.result,fmt,{keepH:true});normalizeHydrogens(alignModelWT)}
     else{if(alignModelMut)viewer3d.removeModel(alignModelMut);alignModelMut=viewer3d.addModel(r.result,fmt,{keepH:true});normalizeHydrogens(alignModelMut)}
@@ -2431,6 +2622,7 @@ function analyzeComplexInterfaces(){
   $('complexSummary').innerHTML='参考界面 <b>'+refSet.size+'</b> 残基；移动界面 <b>'+mobSet.size+'</b> 残基；序列对应后共享 <b>'+alignSharedInterfaces.length+'</b> 个。伙伴链间发现 <b>'+rawClashes.length+'</b> 对过近原子（'+alignClashes.length+' 对残基），最近距离 <b>'+minD+'</b>。<br><span style="color:#94a3b8">共享界面提示潜在竞争位点；空间冲突只说明当前叠合姿势不能原样共存，不单独证明真实竞争或解离。</span>';
   $('confidenceSummary').innerHTML='<b>参考：</b>ipTM '+(alignConfWT&&alignConfWT.iptm!==null?alignConfWT.iptm.toFixed(3):'—')+'；全部接触 PAE '+alignPaeText(alignComplexConfidence.ref.interfacePae)+'<br><b>共享接触 PAE：</b>'+alignPaeText(alignComplexConfidence.ref.sharedPae)+'<br><b>移动：</b>ipTM '+(alignConfMut&&alignConfMut.iptm!==null?alignConfMut.iptm.toFixed(3):'—')+'；全部接触 PAE '+alignPaeText(alignComplexConfidence.mob.interfacePae)+'<br><b>共享接触 PAE：</b>'+alignPaeText(alignComplexConfidence.mob.sharedPae)+'<br><span style="color:#64748b">PAE 为每个残基接触对双向数值的均值；共享接触指锚链残基属于上述共享集合的接触。较低 PAE 支持相对定位，但不证明结合。</span>';
   alignRenderComplexInterpretation();
+  if(typeof proAfterComplexAnalysis==='function')proAfterComplexAnalysis();
   const shared=$('sharedIfaceList');
   shared.innerHTML=alignSharedInterfaces.length?'<div style="font-size:11px;color:#facc15;margin:4px 0">共享界面（参考编号 ↔ 移动编号，点击查看）</div>'+alignSharedInterfaces.slice(0,100).map((p,i)=>'<div class="diff-row both" onclick="alignFocusShared('+i+')"><span>'+(p.wt.resn||'')+p.wt.resi+' ↔ '+(p.mut.resn||'')+p.mut.resi+'</span></div>').join(''):'';
   const clash=$('clashList');
@@ -2488,11 +2680,12 @@ function alignFocusClash(i){const c=alignClashes[i];if(!c)return;zoomToAtoms(ato
 function alignSetComplexHighlight(mode){if(mode&&!alignComplexAnalyzed){alert('请先完成复合物叠合分析');return}alignComplexHighlight=mode;alignDrawKey='';if(currentTab==='align')renderAlign()}
 function exportComplexAlignmentReport(){
   if(!alignComplexAnalyzed){alert('请先完成复合物叠合分析');return}
-  const lines=['========== ProLigView 复合物锚定区叠合报告 ==========','生成时间: '+new Date().toLocaleString(),'参考锚定链: '+alignChainLabel('wt',$('alignChain').value),'移动锚定链: '+alignChainLabel('mut',$('alignChainMut').value),'参考拟合范围: '+alignRangeText('wt'),'移动拟合范围: '+alignRangeText('mut'),'核心 RMSD: '+$('stat-rmsd').textContent+' Å','拟合残基对: '+alignPairCount,'界面判定距离: '+num('complexIfaceDist',5)+' Å','冲突判定距离: '+num('complexClashDist',2.2)+' Å','共享界面残基: '+alignSharedInterfaces.length,'冲突原子对: '+$('statClashes').textContent,'冲突残基对: '+alignClashes.length,'','[简短解读]'];
+  const lines=['========== ProLigView 复合物锚定区叠合报告 ==========','程序版本: '+PROLIGVIEW_VERSION,'生成时间: '+new Date().toLocaleString(),'参考结构: '+alignNameWT,'参考结构 SHA-256: '+(alignHashWT||'计算中／不可用'),'移动结构: '+alignNameMut,'移动结构 SHA-256: '+(alignHashMut||'计算中／不可用'),'参考锚定链: '+alignChainLabel('wt',$('alignChain').value),'移动锚定链: '+alignChainLabel('mut',$('alignChainMut').value),'参考拟合范围: '+alignRangeText('wt'),'移动拟合范围: '+alignRangeText('mut'),'核心 RMSD: '+$('stat-rmsd').textContent+' Å','拟合残基对: '+alignPairCount,'界面判定距离: '+num('complexIfaceDist',5)+' Å','冲突判定距离: '+num('complexClashDist',2.2)+' Å','共享界面残基: '+alignSharedInterfaces.length,'冲突原子对: '+$('statClashes').textContent,'冲突残基对: '+alignClashes.length,'','[简短解读]'];
   alignBuildComplexInterpretation().forEach(s=>lines.push('• '+s));
   lines.push('','[结论]',alignBuildComplexConclusion(),'','[置信度 JSON 与界面 PAE]');
   lines.push(...alignConfidenceReportLines('参考复合物',alignComplexConfidence&&alignComplexConfidence.ref));
   lines.push(...alignConfidenceReportLines('移动复合物',alignComplexConfidence&&alignComplexConfidence.mob));
+  lines.push(...proExtendedReportLines());
   lines.push('','[共享界面：参考 ↔ 移动]','PAE 列为该锚链残基全部已检测伙伴接触的双向 PAE 均值；括号内为已匹配接触数/总接触数。');
   alignSharedInterfaces.forEach(p=>{const rp=alignSharedResiduePae(p,'ref'),mp=alignSharedResiduePae(p,'mob'),fmt=s=>s&&s.mapped?s.mean.toFixed(2)+' Å ('+s.mapped+'/'+s.n+')':'—';lines.push((p.wt.chain||'_')+':'+(p.wt.resn||'')+p.wt.resi+' ↔ '+(p.mut.chain||'_')+':'+(p.mut.resn||'')+p.mut.resi+'\t参考PAE: '+fmt(rp)+'\t移动PAE: '+fmt(mp))});
   lines.push('','[跨复合物空间冲突：参考伙伴 ↔ 移动伙伴]');
@@ -2590,13 +2783,15 @@ function renderAlignSide(){
   alignViewerWT.render();alignViewerMut.render();
 }
 function alignDrawKeyNow(){
-  return $('bg-align').value+'|'+(on('label-align')?1:0)+'|'+(on('mutLine')?1:0)+'|'+(on('mutLabel')?1:0)+'|'+$('lsize-align').value+'|'+alignDataVer+'|'+(alignHasAligned?1:0)+'|'+alignMutations.length+'|'+isComplexMode()+'|'+alignComplexHighlight+'|'+alignSharedInterfaces.length+'|'+alignClashes.length+'|'+on('chainColorComplex');
+  return $('bg-align').value+'|'+(on('label-align')?1:0)+'|'+(on('mutLine')?1:0)+'|'+(on('mutLabel')?1:0)+'|'+$('lsize-align').value+'|'+alignDataVer+'|'+(alignHasAligned?1:0)+'|'+alignMutations.length+'|'+isComplexMode()+'|'+alignComplexHighlight+'|'+alignSharedInterfaces.length+'|'+alignClashes.length+'|'+on('chainColorComplex')+'|'+proOverlayVer+'|'+proColorMode+'|'+proPaletteMode+'|'+JSON.stringify(proDisplay||{});
 }
 function alignColorComplexChains(){
   if(!isComplexMode()||!on('chainColorComplex'))return;
   const refAnchor=$('alignChain').value,mobAnchor=$('alignChainMut').value;
-  const refColors=['#f59e0b','#fb7185','#eab308','#c084fc','#f97316','#94a3b8'];
-  const mobColors=['#38bdf8','#a78bfa','#2dd4bf','#60a5fa','#f472b6','#94a3b8'];
+  let refColors=['#f59e0b','#fb7185','#eab308','#c084fc','#f97316','#94a3b8'];
+  let mobColors=['#38bdf8','#a78bfa','#2dd4bf','#60a5fa','#f472b6','#94a3b8'];
+  if(proPaletteMode==='colorblind'){refColors=['#0072B2','#009E73','#E69F00','#CC79A7','#56B4E9','#F0E442'];mobColors=['#D55E00','#009E73','#0072B2','#CC79A7','#E69F00','#F0E442']}
+  if(proPaletteMode==='gray'){refColors=['#d1d5db','#9ca3af','#6b7280','#e5e7eb','#4b5563','#94a3b8'];mobColors=['#d1d5db','#9ca3af','#6b7280','#e5e7eb','#4b5563','#94a3b8']}
   const apply=(model,anchor,palette,opacity)=>{
     if(!model)return;
     const chains=[...new Set(model.selectedAtoms({}).filter(a=>!a.hetflag).map(a=>a.chain||'_'))].sort();
@@ -2629,6 +2824,8 @@ function renderAlign(){
   if(alignModelWT)viewer3d.setStyle({model:alignModelWT,hetflag:false},{cartoon:{color:colWT,opacity:surfOnA?1:opWT,arrows:true,style:'rectangle',thickness:0.4}});
   if(alignModelMut)viewer3d.setStyle({model:alignModelMut,hetflag:false},{cartoon:{color:colMUT,opacity:surfOnA?1:opMUT,arrows:true,style:'rectangle',thickness:0.4}});
   alignColorComplexChains();alignHighlightShared();
+  if(typeof proApplyStructureColorMode==='function')proApplyStructureColorMode();
+  if(typeof proApplyDisplayState==='function')proApplyDisplayState();
   const adk=alignDrawKeyNow();
   if(adk!==alignDrawKey){
     alignDrawKey=adk;
@@ -2636,6 +2833,7 @@ function renderAlign(){
     if(!isComplexMode()&&(on('mutLine')||on('mutLabel'))&&alignHasAligned&&alignMutations.length<=MUT_VISUAL_CAP){alignMutations.forEach(mut=>{if(on('mutLine')){viewer3d.addCylinder({start:mut.wtCA,end:mut.mutCA,radius:.06,dashed:true,fromCap:1,toCap:1,color:'#f59e0b'});viewer3d.addSphere({center:mut.wtCA,radius:.22,color:'#22c55e'});viewer3d.addSphere({center:mut.mutCA,radius:.22,color:'#ef4444'})}if(on('mutLabel')){const lcol=dark?'#e2e8f0':'#0f172a';const lbg=dark?'#0f172a':'#ffffff';viewer3d.addLabel(mut.wtRes+mut.resi+'→'+mut.mutRes,{position:mut.mutCA,fontSize:12,fontColor:lcol,backgroundColor:lbg,backgroundOpacity:.85,borderColor:'#f59e0b',borderThickness:.8,inFront:true})}})}
     if(isComplexMode()&&alignComplexHighlight==='clashes'){alignClashes.slice(0,80).forEach(c=>{viewer3d.addSphere({center:pos(c.a),radius:.32,color:'#facc15'});viewer3d.addSphere({center:pos(c.b),radius:.32,color:'#ef4444'});viewer3d.addCylinder({start:pos(c.a),end:pos(c.b),radius:.045,dashed:true,color:'#f87171',fromCap:1,toCap:1})})}
     if(on('label-align')){const lcol=dark?'#e2e8f0':'#0f172a';const lbg=dark?'#0f172a':'#ffffff';const fs=+$('lsize-align').value;const addLabels=(m)=>{if(!m)return;const caAtoms=m.selectedAtoms({}).filter(a=>!a.hetflag&&(a.atom||'').trim()==='CA');caAtoms.forEach(a=>{viewer3d.addLabel((a.resn||'')+(a.resi||''),{position:pos(a),fontSize:fs,fontColor:lcol,backgroundColor:lbg,backgroundOpacity:.85,borderColor:'#475569',borderThickness:.5,inFront:true})})};addLabels(alignModelWT);addLabels(alignModelMut)}
+    if(typeof proDrawOverlays==='function')proDrawOverlays();
   }
   alignUpdateInfo();
   viewer3d.render();
@@ -2813,7 +3011,567 @@ function diffFocusDiff(idx){const d=diffResultsView[idx]||diffResults[idx];if(!d
 function updateDiffStats(){const count=(arr,t)=>arr.filter(x=>x.type===t).length;const map={HB:'hb',SB:'sb',HY:'hy','ππ':'pp','πCat':'pc',SS:'ss'};Object.entries(map).forEach(([t,suf])=>{if($('wt-stat-'+suf))$('wt-stat-'+suf).textContent=count(diffWtIxn,t);if($('mut-stat-'+suf))$('mut-stat-'+suf).textContent=count(diffMutIxn,t)})}
 function exportDiffCSV(){if(!diffResults.length){alert('暂无差异数据');return}const typeMap={'HB':'氢键','SB':'盐桥','HY':'疏水','ππ':'π-π','πCat':'π-Cat','SS':'二硫键','XB':'卤键','vdW':'vdW'};let csv='差异类型,互作类型,链A,残基A,链B,残基B,详情,距离\n';diffResults.forEach(d=>{const a1=d.a1,a2=d.a2;csv+=d.diffLabel+','+typeMap[d.type]+','+(a1.chain||'_')+','+(a1.resn||'')+(a1.resi||'')+','+(a2.chain||'_')+','+(a2.resn||'')+(a2.resi||'')+','+d.detail+','+d.score.toFixed(3)+'\n'});const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='PPI_Diff_Report.csv';a.click();URL.revokeObjectURL(url)}
 
+// ==================== 专业扩展：共享工具与置信度中心 ====================
+const PROLIGVIEW_VERSION='2026.12.18-ppi-professional';
+async function sha256Text(text){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return'当前环境不支持 SHA-256'}}
+function proDownload(content,name,type='text/plain;charset=utf-8'){const blob=content instanceof Blob?content:new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+function proEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function proModel(side){return side==='ppi'?ppiModel:(side==='ref'?alignModelWT:alignModelMut)}
+function proConf(side){return side==='ppi'?ppiProConf:(side==='ref'?alignConfWT:alignConfMut)}
+function proSideName(side){return side==='ppi'?'PPI':(side==='ref'?'参考':'移动')}
+function proResAtoms(model,a){return atomsOfResidue(model,a.chain||'_',a.resi)}
+function proRanges(values){
+  const a=[...new Set(values.filter(Number.isFinite))].sort((x,y)=>x-y);if(!a.length)return'—';const out=[];let s=a[0],p=a[0];for(let i=1;i<=a.length;i++){if(a[i]===p+1){p=a[i];continue}out.push(s===p?String(s):s+'–'+p);s=p=a[i]}return out.join(', ');
+}
+function proPaeColor(v){
+  const stops=[[0,'#174a9c'],[10,'#22d3ee'],[20,'#facc15'],[30,'#ef4444']];v=Math.max(0,Math.min(30,v));for(let k=0;k<stops.length-1;k++){const a=stops[k],b=stops[k+1];if(v<=b[0]){const t=(v-a[0])/(b[0]-a[0]),pa=[1,3,5].map(i=>parseInt(a[1].slice(i,i+2),16)),pb=[1,3,5].map(i=>parseInt(b[1].slice(i,i+2),16));return'#'+pa.map((x,i)=>Math.round(x+(pb[i]-x)*t).toString(16).padStart(2,'0')).join('')}}return'#ef4444';
+}
+let paeView=null;
+function proRenderConfidenceCenter(){
+  const side=$('confViewSide')?$('confViewSide').value:'ref',conf=proConf(side),model=proModel(side),cv=$('paeCanvas');if(!cv)return;
+  const ctx=cv.getContext('2d');ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle='#0b1220';ctx.fillRect(0,0,cv.width,cv.height);paeView=null;
+  if(!conf||!conf.pae||!model){ctx.fillStyle='#64748b';ctx.font='22px sans-serif';ctx.textAlign='center';ctx.fillText('请上传该模型含 PAE 的 full_data JSON',cv.width/2,cv.height/2);$('chainIptmMatrix').innerHTML='';return}
+  const a=alignComplexConfidence&&alignComplexConfidence[side],mapping=a?a.mapping:alignConfidenceResidueMap(model,conf),pae=conf.pae,n=pae.length;
+  const L=64,T=44,R=24,B=58,W=cv.width-L-R,H=cv.height-T-B,step=Math.max(1,Math.ceil(n/180)),cells=Math.ceil(n/step),cw=W/cells,ch=H/cells;
+  ctx.textAlign='left';ctx.fillStyle='#cbd5e1';ctx.font='bold 20px sans-serif';ctx.fillText(proSideName(side)+'模型 PAE（Å）',L,27);
+  for(let yy=0;yy<cells;yy++)for(let xx=0;xx<cells;xx++){
+    let sum=0,count=0;for(let i=yy*step;i<Math.min(n,(yy+1)*step);i++)for(let j=xx*step;j<Math.min(n,(xx+1)*step);j++){sum+=pae[i][j];count++}
+    ctx.fillStyle=proPaeColor(sum/(count||1));ctx.fillRect(L+xx*cw,T+yy*ch,Math.ceil(cw+.2),Math.ceil(ch+.2));
+  }
+  const drawBoundary=i=>{const x=L+i/n*W,y=T+i/n*H;ctx.strokeStyle='#e2e8f088';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+H);ctx.moveTo(L,y);ctx.lineTo(L+W,y);ctx.stroke()};
+  if(conf.tokenChainIds&&conf.tokenChainIds.length===n){for(let i=1;i<n;i++)if(conf.tokenChainIds[i]!==conf.tokenChainIds[i-1])drawBoundary(i)}
+  else{let last=null;mapping.residues.forEach((r,i)=>{const c=r.chain||'_';if(last!==null&&c!==last)drawBoundary(i);last=c})}
+  const contacts=side==='ref'?alignRefContacts:alignMobContacts,sharedSet=new Set(alignSharedInterfaces.map(p=>alignResKey(side==='ref'?p.wt:p.mut)));
+  const point=(ia,ib,color,size)=>{if(ia===undefined||ib===undefined)return;ctx.fillStyle=color;ctx.fillRect(L+(ib+.5)/n*W-size/2,T+(ia+.5)/n*H-size/2,size,size)};
+  contacts.forEach(c=>{const ia=mapping.map.get(alignConfAtomKey(c.a)),ib=mapping.map.get(alignConfAtomKey(c.b));point(ia,ib,'#ffffff',2.4);point(ib,ia,'#ffffff',2.4);if(sharedSet.has(alignResKey(c.a))){point(ia,ib,'#facc15',4);point(ib,ia,'#facc15',4)}});
+  ctx.fillStyle='#94a3b8';ctx.font='15px sans-serif';ctx.textAlign='center';for(let k=0;k<=5;k++){const v=Math.round((n-1)*k/5)+1;ctx.fillText(String(v),L+k/5*W,T+H+22);ctx.save();ctx.translate(18,T+k/5*H);ctx.rotate(-Math.PI/2);ctx.fillText(String(v),0,0);ctx.restore()}
+  ctx.textAlign='left';ctx.fillStyle='#facc15';ctx.fillRect(L,T+H+38,12,12);ctx.fillStyle='#94a3b8';ctx.fillText('共享接触',L+18,T+H+49);ctx.fillStyle='#fff';ctx.fillRect(L+105,T+H+38,10,10);ctx.fillStyle='#94a3b8';ctx.fillText('其他接触',L+121,T+H+49);ctx.fillStyle='#64748b';ctx.fillText('轴为 PAE token 顺序；点击读取实际链与残基号',L+210,T+H+49);
+  paeView={side,conf,model,mapping,n,L,T,W,H};
+  $('paeHover').textContent='PAE '+n+'×'+n+'；'+mapping.note+'。白色＝当前接触，黄色＝共享接触；点击热图定位。';
+  const order=alignConfidenceChainOrder(model,conf),mat=conf.chainPairIptm;
+  if(Array.isArray(mat)&&order.length){let html='<table class="ixn-table"><tr><th>ipTM</th>'+order.map(c=>'<th>'+proEsc(c)+'</th>').join('')+'</tr>';order.forEach((c1,i)=>{html+='<tr><td>'+proEsc(c1)+'</td>';order.forEach((c2,j)=>{const v=alignNum(mat[i]&&mat[i][j]);html+='<td onclick="proZoomChains(\''+side+'\',\''+proEsc(c1)+'\',\''+proEsc(c2)+'\')" style="background:'+(v===null?'#111827':proPaeColor(30*(1-v)))+'">'+(v===null?'—':v.toFixed(2))+'</td>'});html+='</tr>'});$('chainIptmMatrix').innerHTML=html+'</table><div style="font-size:10px;color:#64748b">点击链对定位；颜色仅用于区分数值，低 ipTM 不代表界面必然错误。</div>'}
+  else $('chainIptmMatrix').innerHTML='<div style="font-size:10.5px;color:#64748b">JSON 未提供可对应的 chain_pair_iptm。</div>';
+}
+function proZoomChains(side,c1,c2){const m=proModel(side);if(m)zoomToAtoms(m.selectedAtoms({}).filter(a=>!a.hetflag&&((a.chain||'_')===c1||(a.chain||'_')===c2)))}
+if($('confViewSide'))$('confViewSide').onchange=proRenderConfidenceCenter;
+if($('paeCanvas'))$('paeCanvas').onclick=e=>{
+  if(!paeView)return;const r=e.currentTarget.getBoundingClientRect();if(!r.width||!r.height)return;const x=(e.clientX-r.left)*e.currentTarget.width/r.width,y=(e.clientY-r.top)*e.currentTarget.height/r.height,v=paeView;
+  if(!Number.isFinite(x)||!Number.isFinite(y)||x<v.L||x>v.L+v.W||y<v.T||y>v.T+v.H)return;const j=Math.min(v.n-1,Math.floor((x-v.L)/v.W*v.n)),i=Math.min(v.n-1,Math.floor((y-v.T)/v.H*v.n));
+  const rev=new Map();v.mapping.residues.forEach(a=>{const k=v.mapping.map.get(alignConfAtomKey(a));if(k!==undefined)rev.set(k,a)});const a=rev.get(i),b=rev.get(j),pa=v.conf.pae[i][j];
+  $('paeHover').textContent='PAE['+(i+1)+','+(j+1)+'] = '+pa.toFixed(2)+' Å；'+(a?(a.chain||'_')+':'+(a.resn||'')+a.resi:'token '+(i+1))+' ↔ '+(b?(b.chain||'_')+':'+(b.resn||'')+b.resi:'token '+(j+1));
+  if(a&&b)zoomToAtoms(proResAtoms(v.model,a).concat(proResAtoms(v.model,b)));
+};
+function proPlddtColor(a){const b=a.b;return b>=90?'#174a9c':b>=70?'#22d3ee':b>=50?'#facc15':'#ef4444'}
+function proApplyPlddtColor(){const models=[alignModelWT,alignModelMut].filter(Boolean),has=models.some(m=>m.selectedAtoms({}).some(a=>(a.atom||'').trim()==='CA'&&Number.isFinite(a.b)));if(!has){alert('当前 CIF/PDB 的 B-factor 列未检测到 pLDDT');return}proColorMode='plddt';proOverlayVer++;renderAlign()}
+function proResetStructureColor(){proColorMode='default';proOverlayVer++;renderAlign()}
+function proApplyStructureColorMode(){if(proColorMode==='plddt')[alignModelWT,alignModelMut].forEach(m=>{if(m)viewer3d.setStyle({model:m,hetflag:false},{cartoon:{colorfunc:proPlddtColor,opacity:1,arrows:true,style:'rectangle',thickness:.4}})})}
+function proExportPaeSvg(){
+  if(!paeView){alert('请先上传并显示 PAE');return}const v=paeView,n=v.conf.pae.length,N=Math.min(120,n),step=n/N,W=540,H=540,L=60,T=50,cw=W/N,ch=H/N;let s='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="650" viewBox="0 0 640 650"><rect width="100%" height="100%" fill="#0b1220"/><text x="60" y="28" fill="#e2e8f0" font-family="sans-serif" font-size="18">'+proSideName(v.side)+'模型 PAE（Å）</text>';
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){let sum=0,c=0;for(let y=Math.floor(i*step);y<Math.min(n,Math.floor((i+1)*step));y++)for(let x=Math.floor(j*step);x<Math.min(n,Math.floor((j+1)*step));x++){sum+=v.conf.pae[y][x];c++}s+='<rect x="'+(L+j*cw).toFixed(2)+'" y="'+(T+i*ch).toFixed(2)+'" width="'+(cw+.05).toFixed(2)+'" height="'+(ch+.05).toFixed(2)+'" fill="'+proPaeColor(sum/(c||1))+'"/>'}
+  s+='<text x="60" y="620" fill="#94a3b8" font-family="sans-serif" font-size="12">0–30 Å；蓝＝较低，红＝较高。矢量采样 '+N+'×'+N+'，原始矩阵 '+n+'×'+n+'。</text></svg>';proDownload(s,'ProLigView_'+v.side+'_PAE.svg','image/svg+xml;charset=utf-8');
+}
+
+// ==================== 通用选择、测量、显示 ====================
+let proActiveSelection=null,proSelections=[],proMeasurements=[],proSelectionLabels=[];
+function proParseNumRanges(s){const out=[];String(s||'').split(/[,，;；\s]+/).filter(Boolean).forEach(t=>{const m=t.match(/^(-?\d+)(?:[-–](-?\d+))?$/);if(m){let a=+m[1],b=m[2]===undefined?a:+m[2];out.push([Math.min(a,b),Math.max(a,b)])}});return out}
+function proDescriptorFromUi(){return{side:$('proSelSide').value,chains:$('proSelChains').value.split(/[,，;；\s]+/).filter(Boolean),ranges:proParseNumRanges($('proSelRanges').value),resn:$('proSelResn').value.split(/[,，;；\s]+/).filter(Boolean).map(x=>x.toUpperCase()),atom:$('proSelAtom').value.trim()||'CA',around:Math.max(0,num('proSelAround',0)),name:$('proSelName').value.trim(),color:$('proSelColor').value}}
+function proSelectAtoms(desc,atomOnly=false){
+  const m=proModel(desc.side);if(!m)return[];let atoms=m.selectedAtoms({}).filter(a=>!a.hetflag);
+  const match=a=>(!desc.chains.length||desc.chains.includes(a.chain||'_'))&&(!desc.ranges.length||desc.ranges.some(r=>a.resi>=r[0]&&a.resi<=r[1]))&&(!desc.resn.length||desc.resn.includes((a.resn||'').toUpperCase()));
+  let base=atoms.filter(match);
+  if(desc.around>0&&base.length){const keys=new Set(base.map(a=>atomKey(a)));neighborPairs(base,atoms,desc.around).forEach(([a,b])=>{keys.add(atomKey(a));keys.add(atomKey(b))});base=atoms.filter(a=>keys.has(atomKey(a)))}
+  if(atomOnly){const seen=new Set();base=base.filter(a=>{if((a.atom||'').trim().toUpperCase()!==desc.atom.toUpperCase())return false;const k=(a.chain||'_')+'|'+alignResKey(a);if(seen.has(k))return false;seen.add(k);return true})}
+  return base;
+}
+function proAtomDesc(a,side){return{side,chain:a.chain||'_',resi:a.resi,resc:a.resc||'',resn:a.resn||'',atom:(a.atom||'').trim()}}
+function proFindAtom(d){const m=proModel(d.side);if(!m)return null;return m.selectedAtoms({}).find(a=>!a.hetflag&&(a.chain||'_')===d.chain&&a.resi===d.resi&&(a.resc||'')===d.resc&&(a.atom||'').trim()===d.atom)||null}
+function proBuildSelection(save){
+  const d=proDescriptorFromUi(),atoms=proSelectAtoms(d);if(!atoms.length){alert('当前选择规则未匹配到原子');return}proActiveSelection=d;
+  if(save){if(!d.name)d.name='选区 '+(proSelections.length+1);proSelections.push(JSON.parse(JSON.stringify(d)));proRenderSavedSelections()}
+  const residues=new Set(atoms.map(a=>(a.chain||'_')+':'+a.resi));$('proSelectionResult').textContent=(d.name||'当前选区')+'：'+atoms.length+' 个原子，'+residues.size+' 个残基。测量模式将取 '+d.atom+' 原子。';proSelectionAction('zoom');
+}
+function proRenderSavedSelections(){
+  $('proSavedSelections').innerHTML=proSelections.map((d,i)=>'<div class="diff-row both"><span onclick="proLoadSelection('+i+')">'+proEsc(d.name)+' · '+proSideName(d.side)+' · '+proEsc(d.chains.join(',')||'全部链')+'</span><span style="margin-left:auto;cursor:pointer" onclick="proDeleteSelection('+i+')">×</span></div>').join('');
+}
+function proLoadSelection(i){const d=proSelections[i];if(!d)return;proActiveSelection=d;$('proSelSide').value=d.side;$('proSelChains').value=d.chains.join(',');$('proSelRanges').value=d.ranges.map(r=>r[0]===r[1]?r[0]:r[0]+'-'+r[1]).join(',');$('proSelResn').value=d.resn.join(',');$('proSelAtom').value=d.atom;$('proSelAround').value=d.around;$('proSelName').value=d.name;$('proSelColor').value=d.color;proSelectionAction('zoom')}
+function proDeleteSelection(i){proSelections.splice(i,1);proRenderSavedSelections()}
+function proSetSelectionStyle(desc,style){const atoms=proSelectAtoms(desc),by=new Map();atoms.forEach(a=>{const k=desc.side+'|'+(a.chain||'_');if(!by.has(k))by.set(k,{model:proModel(desc.side),chain:a.chain||'_',resi:new Set()});by.get(k).resi.add(a.resi)});by.forEach(g=>viewer3d.setStyle({model:g.model,chain:g.chain==='_'?'':g.chain,resi:[...g.resi]},style))}
+function proApplyDisplayState(){
+  if(!proDisplay)return;const d=proDisplay,desc=d.desc;if(d.mode==='isolate')[alignModelWT,alignModelMut].forEach(m=>{if(m)viewer3d.setStyle({model:m},{cartoon:{hidden:true},stick:{hidden:true},sphere:{hidden:true}})});
+  if(d.mode==='hide'){proSetSelectionStyle(desc,{cartoon:{hidden:true},stick:{hidden:true},sphere:{hidden:true}});return}
+  const c=desc.color||'#facc15',style=d.style==='stick'?{stick:{color:c,radius:.16}}:d.style==='sphere'?{sphere:{color:c,scale:.35}}:{cartoon:{color:c,opacity:1,arrows:true,style:'rectangle',thickness:.45}};proSetSelectionStyle(desc,style);
+}
+function proSelectionAction(action){
+  const d=proActiveSelection;if(!d){alert('请先建立选区');return}const atoms=proSelectAtoms(d);if(!atoms.length){alert('选区在当前模型中不存在');return}
+  if(action==='zoom'){zoomToAtoms(atoms);return}
+  if(action==='surface'){const by=new Map();atoms.forEach(a=>{const k=d.side+'|'+(a.chain||'_');if(!by.has(k))by.set(k,{model:proModel(d.side),chain:a.chain||'_',resi:new Set()});by.get(k).resi.add(a.resi)});by.forEach(g=>viewer3d.addSurface($('stype-align').value,{color:d.color,opacity:num('sop-align',.55)},{model:g.model,chain:g.chain,resi:[...g.resi]}));fixSurfMats(viewer3d);viewer3d.render();return}
+  if(action==='label'){atoms.filter(a=>(a.atom||'').trim()==='CA').slice(0,100).forEach(a=>proSelectionLabels.push(proAtomDesc(a,d.side)));proOverlayVer++;alignDrawKey='';renderAlign();return}
+  if(action==='hide'){proDisplay={mode:'hide',desc:d}}else if(action==='isolate'){proDisplay={mode:'isolate',desc:d,style:'cartoon'}}else{proDisplay={mode:'style',desc:d,style:action}}
+  proOverlayVer++;alignDrawKey='';renderAlign();
+}
+function proDihedral(a,b,c,d){const b0=sub(a,b),b1=norm(sub(c,b)),b2=sub(d,c),v=sub(b0,{x:b1.x*dot(b0,b1),y:b1.y*dot(b0,b1),z:b1.z*dot(b0,b1)}),w=sub(b2,{x:b1.x*dot(b2,b1),y:b1.y*dot(b2,b1),z:b1.z*dot(b2,b1)});return Math.atan2(dot(cross(b1,v),w),dot(v,w))*180/Math.PI}
+function proMeasureSelection(){
+  const d=proActiveSelection;if(!d){alert('请先建立选区');return}const atoms=proSelectAtoms(d,true);if(![2,3,4].includes(atoms.length)){alert('测量需要所选残基恰好提供 2、3 或 4 个 '+d.atom+' 原子；当前为 '+atoms.length+' 个');return}
+  const p=atoms.map(pos);let value,text;if(p.length===2){value=dist(p[0],p[1]);text='距离 '+value.toFixed(3)+' Å'}else if(p.length===3){value=angle3pts(p[0],p[1],p[2]);text='夹角 '+value.toFixed(2)+'°'}else{value=proDihedral(p[0],p[1],p[2],p[3]);text='二面角 '+value.toFixed(2)+'°'}
+  proMeasurements.push({atoms:atoms.map(a=>proAtomDesc(a,d.side)),text});$('proSelectionResult').textContent=text+'；'+atoms.map(a=>(a.chain||'_')+':'+(a.resn||'')+a.resi+':'+(a.atom||'')).join(' ↔ ');proOverlayVer++;alignDrawKey='';renderAlign();
+}
+function proClearSelectionOverlays(){proMeasurements=[];proSelectionLabels=[];proDisplay=null;proOverlayVer++;alignDrawKey='';renderAlign();$('proSelectionResult').textContent='测量、选区标签及隐藏／隔离状态已清除。'}
+function proDrawOverlays(){
+  proMeasurements.forEach(m=>{const atoms=m.atoms.map(proFindAtom).filter(Boolean);if(atoms.length!==m.atoms.length)return;for(let i=1;i<atoms.length;i++)viewer3d.addCylinder({start:pos(atoms[i-1]),end:pos(atoms[i]),radius:.045,color:'#facc15',dashed:true,fromCap:1,toCap:1});viewer3d.addLabel(m.text,{position:centroid(atoms.map(pos)),fontSize:12,fontColor:'#0f172a',backgroundColor:'#facc15',backgroundOpacity:.9,inFront:true})});
+  proSelectionLabels.forEach(d=>{const a=proFindAtom(d);if(a)viewer3d.addLabel(d.chain+':'+d.resn+d.resi,{position:pos(a),fontSize:num('lsize-align',11),fontColor:'#0f172a',backgroundColor:'#facc15',backgroundOpacity:.88,inFront:true})});
+  if(typeof proDrawMembraneOverlays==='function')proDrawMembraneOverlays();
+}
+
+// ==================== 输入模型质量检查 ====================
+let qcResults=null;
+function proChainQc(model){
+  const by=alignChainResidues(model);return Object.entries(by).map(([chain,v])=>{const a=v.atoms,numberGaps=[],breaks=[];for(let i=1;i<a.length;i++){if(a[i].resi!==a[i-1].resi+1)numberGaps.push((a[i-1].resi)+'→'+a[i].resi);if(dist(pos(a[i-1]),pos(a[i]))>4.5)breaks.push((a[i-1].resn+a[i-1].resi)+'↔'+(a[i].resn+a[i].resi)+' '+dist(pos(a[i-1]),pos(a[i])).toFixed(2)+' Å')}return{chain,length:a.length,first:a[0]&&a[0].resi,last:a[a.length-1]&&a[a.length-1].resi,numberGaps,breaks,residues:a}});
+}
+function proInternalClashes(model){
+  if(!model)return[];const atoms=alignProteinAtoms(model),by=new Map();neighborPairs(atoms,atoms,.8,(a,b,d)=>atomKey(a)<atomKey(b)&&((a.chain||'_')!==(b.chain||'_')||alignResKey(a)!==alignResKey(b))).forEach(([a,b,d])=>{const k=(a.chain||'_')+':'+alignResKey(a)+'|'+(b.chain||'_')+':'+alignResKey(b);if(!by.has(k)||d<by.get(k).d)by.set(k,{a,b,d})});return[...by.values()].sort((a,b)=>a.d-b.d);
+}
+function proSequenceQc(){
+  const raw=$('qcSequence').value.trim();if(!raw)return null;const seq=raw.split(/\r?\n/).filter(l=>!l.startsWith('>')).join('').replace(/[^A-Za-z]/g,'').toUpperCase();if(seq.length<3)return{error:'参考序列过短或无法识别'};
+  const side=$('qcSeqSide').value,model=proModel(side),ch=side==='ref'?$('alignChain').value:$('alignChainMut').value,atoms=(alignChainResidues(model)[ch]||{}).atoms||[],ms=atoms.map(a=>AA3TO1[(a.resn||'').toUpperCase()]||'X').join('');if(!ms)return{error:'当前锚链没有可比对残基'};
+  const aln=nwAlign(seq,ms),refMatched=new Set(),mobMatched=new Set();let ident=0;aln.pairs.forEach(([i,j])=>{refMatched.add(i);mobMatched.add(j);if(seq[i]===ms[j])ident++});
+  const missing=[...Array(seq.length).keys()].filter(i=>!refMatched.has(i)).map(i=>i+1),extra=[...Array(ms.length).keys()].filter(i=>!mobMatched.has(i)).map(i=>atoms[i].resi);
+  return{side,chain:ch,refLength:seq.length,modelLength:ms.length,identity:aln.pairs.length?100*ident/aln.pairs.length:0,missing,extra,pairs:aln.pairs.length};
+}
+function proRunQC(){
+  if(!alignModelWT||!alignModelMut){alert('请先载入两份结构');return}showBusy('正在执行模型质控 …');
+  setTimeout(()=>{try{
+    const full=alignBuildMapping(true),refKeys=new Set(),mobKeys=new Set();full.pairs.forEach(p=>{refKeys.add(alignConfAtomKey(p.wt));mobKeys.add(alignConfAtomKey(p.mut))});
+    const refRes=((alignChainResidues(alignModelWT)[$('alignChain').value]||{}).atoms||[]),mobRes=((alignChainResidues(alignModelMut)[$('alignChainMut').value]||{}).atoms||[]);
+    const refOnly=refRes.filter(a=>!refKeys.has(alignConfAtomKey(a))),mobOnly=mobRes.filter(a=>!mobKeys.has(alignConfAtomKey(a))),offsets=[];
+    full.pairs.forEach(p=>{const delta=p.mut.resi-p.wt.resi,last=offsets[offsets.length-1];if(last&&last.delta===delta&&last.refEnd+1===p.wt.resi&&last.mobEnd+1===p.mut.resi){last.refEnd=p.wt.resi;last.mobEnd=p.mut.resi;last.n++}else offsets.push({delta,refStart:p.wt.resi,refEnd:p.wt.resi,mobStart:p.mut.resi,mobEnd:p.mut.resi,n:1})});
+    qcResults={refChains:proChainQc(alignModelWT),mobChains:proChainQc(alignModelMut),refClashes:proInternalClashes(alignModelWT),mobClashes:proInternalClashes(alignModelMut),refOnly,mobOnly,offsets,sequence:proSequenceQc(),time:new Date().toLocaleString()};
+    const chainHtml=(label,arr)=>arr.map(c=>'<div><b>'+label+' Chain '+proEsc(c.chain)+'</b>：'+c.length+' aa，编号 '+c.first+'–'+c.last+'；跳号 '+(c.numberGaps.length?proEsc(c.numberGaps.join(', ')):'无')+'；Cα>4.5 Å 链断裂 '+(c.breaks.length?proEsc(c.breaks.slice(0,8).join('；')):'无')+'</div>').join('');
+    const clashHtml=(label,arr)=>'<div><b>'+label+'内部极端冲突（&lt;0.8 Å，不同残基）</b>：'+arr.length+' 对残基。'+(arr.length?'最近：'+proEsc(arr.slice(0,5).map(c=>(c.a.chain||'_')+':'+c.a.resn+c.a.resi+' ↔ '+(c.b.chain||'_')+':'+c.b.resn+c.b.resi+' '+c.d.toFixed(3)+' Å').join('；')):'')+'</div>';
+    let html='<div><b>双模型序列对应</b>：'+full.pairs.length+' 对；仅参考 '+refOnly.length+' 个残基，仅移动 '+mobOnly.length+' 个残基。</div>';
+    html+='<div><b>编号偏移区段</b>：'+(offsets.length?offsets.map(o=>'Ref '+o.refStart+'–'+o.refEnd+' ↔ Mob '+o.mobStart+'–'+o.mobEnd+'（Δ='+(o.delta>=0?'+':'')+o.delta+'，'+o.n+' 对）').join('；'):'无')+'</div>';
+    html+=chainHtml('参考',qcResults.refChains)+chainHtml('移动',qcResults.mobChains)+clashHtml('参考',qcResults.refClashes)+clashHtml('移动',qcResults.mobClashes);
+    const sq=qcResults.sequence;if(sq){html+='<div><b>理论序列比对</b>：'+(sq.error?proEsc(sq.error):'参考 '+sq.refLength+' aa，模型 '+sq.modelLength+' aa，比对 '+sq.pairs+' 对，一致性 '+sq.identity.toFixed(1)+'%；参考序列中未建模位置 '+proRanges(sq.missing)+'；模型额外未匹配残基 '+proRanges(sq.extra))+'</div>'}
+    ['ref','mob'].forEach(side=>{const a=alignComplexConfidence&&alignComplexConfidence[side];html+='<div><b>'+proSideName(side)+' JSON–CIF</b>：'+proEsc(a?a.mappingNote:'尚未计算匹配置信度')+'</div>'});
+    $('qcDetails').innerHTML=html;$('qcSummary').textContent='质控完成：参考／移动内部冲突 '+qcResults.refClashes.length+'／'+qcResults.mobClashes.length+' 对；编号偏移区段 '+offsets.length+' 个。跳号、链断裂和未建模是不同指标，请分别核查。';
+  }catch(e){alert('质控失败：'+e.message);console.error(e)}finally{hideBusy()}},30);
+}
+function proExportMappingCsv(){
+  if(!alignModelWT||!alignModelMut){alert('请先载入两份结构');return}const map=alignBuildMapping(true);let csv='参考链,参考残基,参考编号,移动链,移动残基,移动编号,编号差(移动-参考),参考原子X,参考原子Y,参考原子Z\n';map.pairs.forEach(p=>{csv+=[p.wt.chain||'_',p.wt.resn,p.wt.resi,p.mut.chain||'_',p.mut.resn,p.mut.resi,p.mut.resi-p.wt.resi,p.wt.x,p.wt.y,p.wt.z].join(',')+'\n'});proDownload('\ufeff'+csv,'锚链残基编号对应表.csv','text/csv;charset=utf-8');
+}
+
+// ==================== 多模型一致性与共识界面 ====================
+let multiFileList=[],multiResults=null;
+function proMultiGroupName(name){let s=name.replace(/\.[^.]+$/,'').toLowerCase();s=s.replace(/_(?:\d+)$/,'');s=s.replace(/_(?:model|full_data|summary_confidences|confidences|confidence|data)$/g,'');s=s.replace(/_+$/,'');return s}
+function proGroupMultiFiles(files){
+  const groups=new Map(),warnings=[];[...files].forEach(f=>{const k=proMultiGroupName(f.name);if(!groups.has(k))groups.set(k,{key:k,structures:[],jsons:[]});if(/\.json$/i.test(f.name))groups.get(k).jsons.push(f);else if(/\.(cif|mmcif|pdb|ent)$/i.test(f.name))groups.get(k).structures.push(f)});
+  groups.forEach((g,k)=>{if(g.structures.length>1)warnings.push(k+' 含多个结构文件，未自动选择');if(!g.structures.length&&g.jsons.length)warnings.push(k+' 只有 JSON，未使用');});return{groups,warnings};
+}
+function proMapAnchorChains(modelA,chainA,modelB,chainB){
+  const aa=(alignChainResidues(modelA)[chainA]||{}).atoms||[],bb=(alignChainResidues(modelB)[chainB]||{}).atoms||[],sa=aa.map(a=>AA3TO1[(a.resn||'').toUpperCase()]||'X').join(''),sb=bb.map(a=>AA3TO1[(a.resn||'').toUpperCase()]||'X').join('');if(!sa.length||!sb.length)return{pairs:[],score:-1};const aln=nwAlign(sa,sb);return{pairs:aln.pairs.map(([i,j])=>({a:aa[i],b:bb[j]})),score:aln.score/Math.min(sa.length,sb.length)};
+}
+function proBestAnchor(base,baseChain,other){let best=null;Object.keys(alignChainResidues(other)).forEach(ch=>{const m=proMapAnchorChains(base,baseChain,other,ch);if(!best||m.score>best.score)best={chain:ch,map:m,score:m.score}});return best}
+function proResidueClashes(A,B,cutoff){const by=new Map();neighborPairs(A,B,cutoff).forEach(([a,b,d])=>{const k=(a.chain||'_')+':'+alignResKey(a)+'|'+(b.chain||'_')+':'+alignResKey(b);if(!by.has(k)||d<by.get(k).d)by.set(k,{a,b,d})});return[...by.values()]}
+async function proRunMultiModels(){
+  const side=$('multiSide').value,base=proModel(side),baseChain=side==='ref'?$('alignChain').value:$('alignChainMut').value;if(!base||!baseChain){alert('请先完成当前复合物的锚链选择与叠合');return}if(side==='mob'&&!alignHasAligned){alert('移动系列分析前请先完成当前叠合');return}if(!multiFileList.length){alert('请选择至少一个额外模型结构；可同时选择对应 JSON');return}
+  const grouped=proGroupMultiFiles(multiFileList),baseContacts=side==='ref'?alignRefContacts:alignMobContacts,baseIface=new Set(baseContacts.map(c=>alignConfAtomKey(c.a))),consensus=new Map(),rows=[],warnings=grouped.warnings.slice();
+  const bump=keys=>keys.forEach(k=>consensus.set(k,(consensus.get(k)||0)+1));bump(baseIface);
+  const baseConf=proConf(side),baseAnalysis=alignComplexConfidence&&alignComplexConfidence[side];
+  rows.push({name:(side==='ref'?alignNameWT:alignNameMut)+'（当前）',chain:baseChain,interfaceN:baseIface.size,sharedN:side==='mob'?alignSharedInterfaces.length:null,clashes:side==='mob'?alignClashes.length:null,rmsd:side==='mob'?alignCoreRmsd:null,iptm:baseConf&&baseConf.iptm,pae:baseAnalysis&&baseAnalysis.interfacePae&&baseAnalysis.interfacePae.mean,error:''});
+  showBusy('正在准备多模型分析 …');await uiTick();
+  for(const g of grouped.groups.values()){
+    if(g.structures.length!==1)continue;const sf=g.structures[0];let model=null;
+    try{
+      showBusy('多模型：正在解析 '+sf.name+' …');await uiTick();const text=await sf.text(),conf=alignEmptyConfidence();
+      for(const jf of g.jsons){try{alignMergeConfidence(conf,JSON.parse(await jf.text()),jf.name)}catch(e){warnings.push(jf.name+'：'+e.message)}}
+      model=viewer3d.addModel(text,/cif/i.test(sf.name)?'cif':'pdb',{keepH:true});normalizeHydrogens(model);
+      const best=proBestAnchor(base,baseChain,model);if(!best||best.score<.5)throw new Error('未找到与当前锚链可靠同源的链');
+      const anchor=best.chain,atoms=alignProteinAtoms(model,anchor),partners=alignProteinAtoms(model).filter(a=>(a.chain||'_')!==anchor),contacts=alignContactResiduePairs(atoms,partners,Math.max(1,num('complexIfaceDist',5))),iface=new Set(contacts.map(c=>alignConfAtomKey(c.a)));
+      const toBase=new Map();best.map.pairs.forEach(p=>toBase.set(alignConfAtomKey(p.b),alignConfAtomKey(p.a)));const mappedIface=new Set([...iface].map(k=>toBase.get(k)).filter(Boolean));bump(mappedIface);
+      const baseShared=new Set(alignSharedInterfaces.map(p=>alignConfAtomKey(side==='ref'?p.wt:p.mut))),otherShared=new Set();best.map.pairs.forEach(p=>{if(baseShared.has(alignConfAtomKey(p.a)))otherShared.add(alignResKey(p.b))});
+      const ca=alignAnalyzeOneConfidence(model,conf.files.length?conf:null,anchor,contacts,otherShared);let sharedN=null,clashes=null,rmsd=null;
+      if(side==='mob'){
+        const cross=proMapAnchorChains(alignModelWT,$('alignChain').value,model,anchor),pairs=cross.pairs.filter(p=>alignInDomain(p.a,'wt')&&alignInDomain(p.b,'mut'));if(pairs.length<3)throw new Error('可用于叠合的锚定区残基不足 3 对');
+        const fit=kabschCore(pairs,p=>pos(p.b),p=>pos(p.a));model.selectedAtoms({}).forEach(a=>{const q=applyRT(pos(a),fit.R,fit.t);a.x=q.x;a.y=q.y;a.z=q.z});rmsd=fit.rmsd;
+        const refPartners=alignProteinAtoms(alignModelWT).filter(a=>(a.chain||'_')!==$('alignChain').value);clashes=proResidueClashes(refPartners,partners,Math.max(.5,num('complexClashDist',2.2))).length;
+        const refIface=new Set(alignRefContacts.map(c=>alignConfAtomKey(c.a))),toRef=new Map();cross.pairs.forEach(p=>toRef.set(alignConfAtomKey(p.b),alignConfAtomKey(p.a)));sharedN=[...iface].filter(k=>{const r=toRef.get(k);return r&&refIface.has(r)}).length;
+      }
+      rows.push({name:sf.name,chain:anchor,interfaceN:iface.size,sharedN,clashes,rmsd,iptm:conf.iptm,pae:ca.interfacePae&&ca.interfacePae.mean,error:''});
+    }catch(e){rows.push({name:sf.name,chain:'—',interfaceN:null,sharedN:null,clashes:null,rmsd:null,iptm:null,pae:null,error:e.message});warnings.push(sf.name+'：'+e.message);console.error(e)}finally{if(model){try{viewer3d.removeModel(model)}catch(e){}}}
+  }
+  const residueByKey=new Map();Object.values(alignChainResidues(base)).flatMap(v=>v.atoms).forEach(a=>residueByKey.set(alignConfAtomKey(a),a));
+  const consensusRows=[...consensus.entries()].map(([key,n])=>({key,n,atom:residueByKey.get(key)})).filter(x=>x.atom).sort((a,b)=>b.n-a.n||a.atom.resi-b.atom.resi);
+  multiResults={side,rows,warnings,consensus:consensusRows,total:rows.filter(r=>!r.error).length,time:new Date().toLocaleString()};proRenderMulti();hideBusy();
+}
+function proRangeStat(vals){const a=vals.filter(Number.isFinite);return a.length?Math.min(...a).toFixed(2)+'–'+Math.max(...a).toFixed(2):'—'}
+function proRenderMulti(){
+  if(!multiResults){$('multiSummary').textContent='已清除。';$('multiTable').innerHTML='';$('multiConsensus').innerHTML='';return}const r=multiResults,ok=r.rows.filter(x=>!x.error),iface=ok.map(x=>x.interfaceN),shared=ok.map(x=>x.sharedN),clashes=ok.map(x=>x.clashes);
+  $('multiSummary').textContent='共 '+r.total+' 个可用模型；界面残基数范围 '+(iface.length?Math.min(...iface)+'–'+Math.max(...iface):'—')+'；共享界面数范围 '+(shared.length?Math.min(...shared)+'–'+Math.max(...shared):'不适用')+'；冲突残基对范围 '+(clashes.length?Math.min(...clashes)+'–'+Math.max(...clashes):'不适用')+'。警告 '+r.warnings.length+' 条。';
+  let html='<table class="ixn-table"><tr><th>模型</th><th>锚链</th><th>界面</th><th>共享</th><th>冲突</th><th>RMSD</th><th>ipTM</th><th>界面PAE</th></tr>';r.rows.forEach(x=>{html+='<tr title="'+proEsc(x.error)+'"><td>'+proEsc(x.name)+'</td><td>'+proEsc(x.chain)+'</td><td>'+(x.interfaceN??'—')+'</td><td>'+(x.sharedN??'—')+'</td><td>'+(x.clashes??'—')+'</td><td>'+(Number.isFinite(x.rmsd)?x.rmsd.toFixed(3):'—')+'</td><td>'+(Number.isFinite(x.iptm)?x.iptm.toFixed(3):'—')+'</td><td>'+(Number.isFinite(x.pae)?x.pae.toFixed(2):'—')+'</td></tr>'});$('multiTable').innerHTML=html+'</table>'+(r.warnings.length?'<div style="color:#f59e0b;font-size:10px">'+proEsc(r.warnings.join('；'))+'</div>':'');
+  $('multiConsensus').innerHTML='<div style="font-size:11px;color:#facc15;margin:6px 0">共识界面（出现模型数／可用模型数，点击定位）</div>'+r.consensus.slice(0,100).map((x,i)=>'<div class="diff-row both" onclick="proFocusMultiConsensus('+i+')"><span>'+x.atom.chain+':'+x.atom.resn+x.atom.resi+'</span><span style="margin-left:auto">'+x.n+'/'+r.total+'（'+(100*x.n/r.total).toFixed(0)+'%）</span></div>').join('');
+}
+function proFocusMultiConsensus(i){const x=multiResults&&multiResults.consensus[i];if(x&&x.atom)zoomToAtoms(proResAtoms(proModel(multiResults.side),x.atom))}
+function proExportMultiCsv(){if(!multiResults){alert('暂无多模型结果');return}let csv='模型,锚链,界面残基数,共享界面数,冲突残基对,RMSD_A,ipTM,界面PAE_A,错误\n';multiResults.rows.forEach(r=>{csv+=[r.name,r.chain,r.interfaceN,r.sharedN,r.clashes,r.rmsd,r.iptm,r.pae,r.error].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')+'\n'});csv+='\n共识残基,出现模型数,可用模型数\n';multiResults.consensus.forEach(x=>csv+='"'+(x.atom.chain+':'+x.atom.resn+x.atom.resi)+'",'+x.n+','+multiResults.total+'\n');proDownload('\ufeff'+csv,'多模型一致性与共识界面.csv','text/csv;charset=utf-8')}
+function proClearMulti(){multiResults=null;multiFileList=[];$('multiFiles').value='';$('multiDrop').classList.remove('active');$('multiDrop').textContent='选择同系列多个 CIF/PDB 及对应 JSON；当前模型自动作为第 1 个';proRenderMulti()}
+if($('multiDrop')){const d=$('multiDrop'),f=$('multiFiles');d.onclick=()=>f.click();f.onchange=e=>{multiFileList=[...e.target.files];d.classList.toggle('active',!!multiFileList.length);d.textContent=multiFileList.length?'已选择 '+multiFileList.length+' 个文件':'选择同系列多个 CIF/PDB 及对应 JSON';};d.ondragover=e=>e.preventDefault();d.ondrop=e=>{e.preventDefault();multiFileList=[...e.dataTransfer.files];f.files=e.dataTransfer.files;d.classList.add('active');d.textContent='已选择 '+multiFileList.length+' 个文件'}}
+
+// ==================== 论文配图、视角与项目复现 ====================
+let proViews=[];
+if($('pubTransparent'))$('pubTransparent').onclick=()=>$('pubTransparent').classList.toggle('on');
+function proApplyPalette(){proPaletteMode=$('pubPalette').value;if(proPaletteMode==='colorblind'){$('col-wt').value='#0072B2';$('col-mut').value='#D55E00'}else if(proPaletteMode==='gray'){$('col-wt').value='#1f2937';$('col-mut').value='#6b7280'}proColorMode='default';proOverlayVer++;renderAlign()}
+async function proTransparentUri(uri,bg){
+  const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=uri});const cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);
+  const bc=document.createElement('canvas');bc.width=bc.height=1;const bx=bc.getContext('2d');bx.fillStyle=bg;bx.fillRect(0,0,1,1);const b=bx.getImageData(0,0,1,1).data,im=ctx.getImageData(0,0,cv.width,cv.height),d=im.data;
+  for(let i=0;i<d.length;i+=4){if(Math.max(Math.abs(d[i]-b[0]),Math.abs(d[i+1]-b[1]),Math.abs(d[i+2]-b[2]))<=10)d[i+3]=0}ctx.putImageData(im,0,0);return cv.toDataURL('image/png');
+}
+async function proExportPublicationPng(){
+  if(!viewer3d)return;if(on('sideBySide')){alert('请先关闭并排对比，或继续使用原“导出 PNG”分别导出左右视图');return}const scale=+$('pubScale').value||3,dpi=+$('pubDpi').value||300,bg=$('bg-align').value,transparent=on('pubTransparent');showBusy('正在导出高清 PNG …');
+  try{viewer3d.setBackgroundColor(bg,transparent?0:1);viewer3d.render();let uri=hiResURI(viewer3d,scale);if(transparent)uri=await proTransparentUri(uri,bg);uri=pngWithDpi(uri,dpi);const a=document.createElement('a');a.href=uri;a.download='ProLigView_publication_'+scale+'x_'+dpi+'dpi.png';a.click()}catch(e){alert('PNG 导出失败：'+e.message)}finally{try{viewer3d.setBackgroundColor(bg);viewer3d.render()}catch(e){}hideBusy()}
+}
+function proSaveView(){const name=$('pubViewName').value.trim()||'视角 '+(proViews.length+1);proViews.push({name,view:viewer3d.getView()});$('pubViewName').value='';proRenderViews()}
+function proRenderViews(){$('pubViews').innerHTML=proViews.map((v,i)=>'<div class="diff-row both"><span onclick="proApplyView('+i+')">'+proEsc(v.name)+'</span><span style="margin-left:auto;cursor:pointer" onclick="proDeleteView('+i+')">×</span></div>').join('')}
+function proApplyView(i){const v=proViews[i];if(v){viewer3d.setView(v.view);viewer3d.render()}}
+function proDeleteView(i){proViews.splice(i,1);proRenderViews()}
+async function proExportCombinedFigure(){
+  if(!paeView){alert('请先在置信度中心显示 PAE 热图');return}if(on('sideBySide')){alert('请先关闭并排对比');return}showBusy('正在生成结构＋PAE 组合图 …');
+  try{
+    const scale=Math.min(2,+$('pubScale').value||2);let uri=hiResURI(viewer3d,scale);if(on('pubTransparent'))uri=await proTransparentUri(uri,$('bg-align').value);const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=uri});
+    const cv=document.createElement('canvas');cv.width=2600;cv.height=1500;const ctx=cv.getContext('2d');ctx.fillStyle=on('pubTransparent')?'rgba(0,0,0,0)':'#0b1220';ctx.fillRect(0,0,cv.width,cv.height);
+    const leftW=1660,top=110,bottom=140,availH=cv.height-top-bottom,ratio=Math.min(leftW/img.width,availH/img.height),w=img.width*ratio,h=img.height*ratio;ctx.drawImage(img,(leftW-w)/2,top+(availH-h)/2,w,h);
+    const pc=$('paeCanvas'),pr=Math.min(840/pc.width,availH/pc.height),pw=pc.width*pr,ph=pc.height*pr;ctx.drawImage(pc,leftW+(900-pw)/2,top+(availH-ph)/2,pw,ph);
+    ctx.fillStyle='#e2e8f0';ctx.font='bold 34px sans-serif';ctx.fillText('ProLigView 复合物结构与界面置信度',45,55);ctx.font='24px sans-serif';ctx.fillStyle='#94a3b8';ctx.fillText('结构视图',45,95);ctx.fillText('PAE：'+proSideName(paeView.side)+'模型',leftW+20,95);ctx.font='20px sans-serif';ctx.fillText('RMSD '+($('stat-rmsd').textContent||'—')+' Å；共享界面 '+alignSharedInterfaces.length+'；冲突残基对 '+alignClashes.length,45,cv.height-55);ctx.fillText('几何分析与预测置信度不构成实验互作证据',45,cv.height-25);
+    const out=document.createElement('a');out.href=pngWithDpi(cv.toDataURL('image/png'),+$('pubDpi').value||300);out.download='ProLigView_结构_PAE组合图.png';out.click();
+  }catch(e){alert('组合图导出失败：'+e.message);console.error(e)}finally{hideBusy()}
+}
+function proControlState(){const controls={},toggles={};document.querySelectorAll('#tab-align input, #tab-align select, #tab-align textarea').forEach(el=>{if(el.id&&el.type!=='file')controls[el.id]=el.value});document.querySelectorAll('#tab-align .toggle').forEach(el=>{if(el.id)toggles[el.id]=el.classList.contains('on')});return{controls,toggles}}
+async function proSerializeProject(){
+  if(alignTextWT&&!alignHashWT)alignHashWT=await sha256Text(alignTextWT);if(alignTextMut&&!alignHashMut)alignHashMut=await sha256Text(alignTextMut);
+  return{format:'ProLigView-project',version:PROLIGVIEW_VERSION,savedAt:new Date().toISOString(),align:{textWT:alignTextWT,textMut:alignTextMut,fmtWT:alignFmtWT,fmtMut:alignFmtMut,nameWT:alignNameWT,nameMut:alignNameMut,hashWT:alignHashWT,hashMut:alignHashMut,confWT:alignConfWT,confMut:alignConfMut,aliasesWT:alignAliasesWT,aliasesMut:alignAliasesMut},state:proControlState(),selections:proSelections,views:proViews,measurements:proMeasurements,labels:proSelectionLabels,display:proDisplay,palette:proPaletteMode,view:viewer3d.getView(),membrane:typeof membraneModels==='undefined'?null:membraneModels};
+}
+let proDbPromise=null;
+function proOpenDb(){if(proDbPromise)return proDbPromise;proDbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('ProLigViewProjects',1);r.onupgradeneeded=()=>r.result.createObjectStore('projects');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});return proDbPromise}
+async function proSaveProjectLocal(){try{showBusy('正在保存项目到本机浏览器 …');const data=await proSerializeProject(),db=await proOpenDb();await new Promise((res,rej)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(data,'current');tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});$('projectStatus').textContent='已保存到本机浏览器：'+new Date().toLocaleString()+'。包含结构与 JSON，可离线恢复。'}catch(e){alert('项目保存失败：'+e.message)}finally{hideBusy()}}
+async function proRestoreProjectLocal(){try{const db=await proOpenDb(),data=await new Promise((res,rej)=>{const r=db.transaction('projects').objectStore('projects').get('current');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});if(!data){alert('浏览器中尚无保存的项目');return}await proRestoreProject(data);$('projectStatus').textContent='已恢复浏览器项目：'+(data.savedAt||'')}catch(e){alert('项目恢复失败：'+e.message)}}
+async function proExportProject(){try{showBusy('正在导出项目包 …');const data=await proSerializeProject();proDownload(JSON.stringify(data),'ProLigView_完整项目.proligview.json','application/json;charset=utf-8')}catch(e){alert('项目导出失败：'+e.message)}finally{hideBusy()}}
+async function proRestoreProject(data){
+  if(!data||data.format!=='ProLigView-project'||!data.align)throw new Error('不是有效的 ProLigView 项目文件');showBusy('正在恢复项目 …');
+  try{
+    if(alignModelWT)viewer3d.removeModel(alignModelWT);if(alignModelMut)viewer3d.removeModel(alignModelMut);
+    const a=data.align;alignTextWT=a.textWT;alignTextMut=a.textMut;alignFmtWT=a.fmtWT||'pdb';alignFmtMut=a.fmtMut||'pdb';alignNameWT=a.nameWT||'';alignNameMut=a.nameMut||'';alignHashWT=a.hashWT||'';alignHashMut=a.hashMut||'';alignConfWT=a.confWT||null;alignConfMut=a.confMut||null;alignAliasesWT=a.aliasesWT||{};alignAliasesMut=a.aliasesMut||{};
+    alignModelWT=alignTextWT?viewer3d.addModel(alignTextWT,alignFmtWT,{keepH:true}):null;alignModelMut=alignTextMut?viewer3d.addModel(alignTextMut,alignFmtMut,{keepH:true}):null;if(alignModelWT)normalizeHydrogens(alignModelWT);if(alignModelMut)normalizeHydrogens(alignModelMut);
+    alignChains=alignModelWT?Object.keys(alignChainResidues(alignModelWT)):[];alignMutChains=alignModelMut?Object.keys(alignChainResidues(alignModelMut)):[];alignChainInfoWT=alignModelWT?alignGetChainInfo(alignModelWT):{};alignChainInfoMut=alignModelMut?alignGetChainInfo(alignModelMut):{};
+    updateAlignSelect();alignRenderChainEditors();Object.entries(data.state&&data.state.controls||{}).forEach(([id,v])=>{const el=$(id);if(el&&el.type!=='file')el.value=v});Object.entries(data.state&&data.state.toggles||{}).forEach(([id,v])=>{const el=$(id);if(el)el.classList.toggle('on',!!v)});
+    proSelections=data.selections||[];proViews=data.views||[];proMeasurements=data.measurements||[];proSelectionLabels=data.labels||[];proDisplay=data.display||null;proPaletteMode=data.palette||'default';if(typeof membraneModels!=='undefined'&&data.membrane)membraneModels=data.membrane;
+    proRenderSavedSelections();proRenderViews();alignUpdateModeUI();alignUpdateInfo();alignHasAligned=false;
+    if(alignModelWT&&alignModelMut&&isComplexMode())runAlignment();if(data.view)viewer3d.setView(data.view);proOverlayVer++;alignDrawKey='';renderAlign();
+  }finally{hideBusy()}
+}
+if($('projectImport'))$('projectImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await proRestoreProject(JSON.parse(await f.text()));$('projectStatus').textContent='已导入项目：'+f.name}catch(err){alert('项目导入失败：'+err.message)}e.target.value=''};
+
+// ==================== 界面明细、几何候选互作与序列图谱 ====================
+let proInterfaceData={ref:null,mob:null};
+async function proRenderInterfaceDetails(recompute){
+  if(!alignComplexAnalyzed){alert('请先完成复合物叠合分析');return}const side=$('ifaceDetailSide').value;
+  if(recompute||!proInterfaceData[side]){
+    showBusy('正在分析 '+proSideName(side)+'界面明细 …');await uiTick();
+    try{
+      const model=proModel(side),anchor=side==='ref'?$('alignChain').value:$('alignChainMut').value,contacts=(side==='ref'?alignRefContacts:alignMobContacts).slice(),partnerChains=[...new Set(model.selectedAtoms({}).filter(a=>!a.hetflag&&(a.chain||'_')!==anchor).map(a=>a.chain||'_'))];
+      const ixns=detectPPI(model,[anchor],partnerChains),typeMap=new Map();ixns.forEach(x=>{const k=(x.a1.chain||'_')+':'+alignResKey(x.a1)+'|'+(x.a2.chain||'_')+':'+alignResKey(x.a2);if(!typeMap.has(k))typeMap.set(k,new Set());typeMap.get(k).add(x.type)});
+      const conf=proConf(side),ca=alignComplexConfidence&&alignComplexConfidence[side],mapping=ca?ca.mapping:alignConfidenceResidueMap(model,conf),shared=new Set(alignSharedInterfaces.map(p=>alignResKey(side==='ref'?p.wt:p.mut)));
+      const rows=contacts.map(c=>{const k=(c.a.chain||'_')+':'+alignResKey(c.a)+'|'+(c.b.chain||'_')+':'+alignResKey(c.b),ps=alignPaeStats([c],conf,mapping);return{a:{chain:c.a.chain||'_',resn:c.a.resn,resi:c.a.resi},b:{chain:c.b.chain||'_',resn:c.b.resn,resi:c.b.resi},d:c.d,types:[...(typeMap.get(k)||[])],pae:ps&&ps.mapped?ps.mean:null,shared:shared.has(alignResKey(c.a))}});
+      const chains=partnerChains.map(ch=>{const cc=rows.filter(r=>r.b.chain===ch),aa=alignProteinAtoms(model,anchor),bb=alignProteinAtoms(model,ch),bsa=cc.length?calcBSA(aa,bb):null,order=alignConfidenceChainOrder(model,conf||alignEmptyConfidence()),iptm=conf?alignChainPairMetric(conf.chainPairIptm,anchor,ch,order):null;return{chain:ch,contacts:cc.length,anchorRes:new Set(cc.map(r=>r.a.chain+':'+r.a.resi)).size,bsa,iptm}});
+      proInterfaceData[side]={rows,chains,residues:(alignChainResidues(model)[anchor]||{}).atoms||[],shared,time:new Date().toLocaleString(),dataVer:alignDataVer};
+    }catch(e){alert('界面明细分析失败：'+e.message);console.error(e)}finally{hideBusy()}
+  }
+  proDrawInterfaceDetails(side);
+}
+function proDrawInterfaceDetails(side){
+  const d=proInterfaceData[side];if(!d){$('ifaceDetailTable').innerHTML='';return}const typeCn={HB:'氢键',SB:'盐桥',HY:'疏水','ππ':'π–π','πCat':'π–阳离子',SS:'二硫',XB:'卤键',vdW:'vdW'};
+  $('ifaceChainSummary').innerHTML=d.chains.map(c=>'<div><b>Chain '+proEsc(c.chain)+'</b>：'+c.contacts+' 对残基接触，涉及 '+c.anchorRes+' 个锚链残基；BSA≈'+(c.bsa===undefined?'未计算（原子数超限）':c.bsa===null?'—':c.bsa.toFixed(1)+' Å²')+'；链对 ipTM '+(c.iptm===null?'—':c.iptm.toFixed(3))+'</div>').join('');
+  const n=d.residues.length,W=680,L=20,h=22,y=25,w=W/Math.max(1,n);let svg='<text x="20" y="15" fill="#94a3b8" font-size="11">锚链序列：灰＝非界面，青＝界面，黄＝共享界面</text>';
+  d.residues.forEach((a,i)=>{const iface=(side==='ref'?alignRefContacts:alignMobContacts).some(c=>alignResKey(c.a)===alignResKey(a)),shared=d.shared.has(alignResKey(a)),col=shared?'#facc15':iface?'#22d3ee':'#334155';svg+='<rect x="'+(L+i*w).toFixed(2)+'" y="'+y+'" width="'+Math.max(.5,w+.1).toFixed(2)+'" height="'+h+'" fill="'+col+'" onclick="proFocusInterfaceResidue(\''+side+'\','+i+')" style="cursor:pointer"><title>'+proEsc(a.resn+a.resi+(shared?' · 共享界面':iface?' · 界面':''))+'</title></rect>'});
+  svg+='<text x="20" y="68" fill="#64748b" font-size="11">'+(d.residues[0]?d.residues[0].resi:'—')+'</text><text x="700" y="68" text-anchor="end" fill="#64748b" font-size="11">'+(d.residues[n-1]?d.residues[n-1].resi:'—')+'</text>';$('complexSeqMap').innerHTML=svg;
+  let html='<table class="ixn-table"><tr><th>锚链残基</th><th>伙伴残基</th><th>Å</th><th>几何候选</th><th>PAE</th></tr>';d.rows.slice(0,400).forEach((r,i)=>{html+='<tr onclick="proFocusInterfaceRow(\''+side+'\','+i+')"><td style="color:'+(r.shared?'#facc15':'#cbd5e1')+'">'+proEsc(r.a.chain+':'+r.a.resn+r.a.resi)+'</td><td>'+proEsc(r.b.chain+':'+r.b.resn+r.b.resi)+'</td><td>'+r.d.toFixed(2)+'</td><td>'+proEsc(r.types.map(t=>typeCn[t]||t).join('、')||'接触')+'</td><td>'+(r.pae===null?'—':r.pae.toFixed(2))+'</td></tr>'});$('ifaceDetailTable').innerHTML=html+'</table>'+(d.rows.length>400?'<div style="font-size:10px;color:#64748b">仅显示前 400 对；CSV 包含全部 '+d.rows.length+' 对。</div>':'');
+}
+function proFocusInterfaceResidue(side,i){const d=proInterfaceData[side],a=d&&d.residues[i];if(a)zoomToAtoms(proResAtoms(proModel(side),a))}
+function proFocusInterfaceRow(side,i){const d=proInterfaceData[side],r=d&&d.rows[i];if(!r)return;const m=proModel(side),a=m.selectedAtoms({}).find(x=>(x.chain||'_')===r.a.chain&&x.resi===r.a.resi),b=m.selectedAtoms({}).find(x=>(x.chain||'_')===r.b.chain&&x.resi===r.b.resi);if(a&&b)zoomToAtoms(proResAtoms(m,a).concat(proResAtoms(m,b)))}
+function proExportInterfaceCsv(){const sets=Object.entries(proInterfaceData).filter(([s,d])=>d);if(!sets.length){alert('请先生成界面明细');return}let csv='模型,锚链,锚链残基,伙伴链,伙伴残基,最小距离_A,几何候选类型,双向PAE_A,共享界面\n';sets.forEach(([side,d])=>d.rows.forEach(r=>{csv+=[proSideName(side),r.a.chain,r.a.resn+r.a.resi,r.b.chain,r.b.resn+r.b.resi,r.d,r.types.join('|'),r.pae,r.shared?'是':'否'].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')+'\n'}));proDownload('\ufeff'+csv,'复合物界面接触明细.csv','text/csv;charset=utf-8')}
+if($('ifaceDetailSide'))$('ifaceDetailSide').onchange=()=>proRenderInterfaceDetails(false);
+
+// ==================== 膜平面与拓扑辅助 ====================
+let membraneModels={ref:null,mob:null};
+function proRegionAtoms(model,text){const atoms=[];String(text||'').split(/[;；]+/).map(s=>s.trim()).filter(Boolean).forEach(part=>{const m=part.match(/^([^:]+):\s*(-?\d+)\s*(?:[-–]\s*(-?\d+))?$/);if(!m)return;const ch=m[1].trim(),a=+m[2],b=m[3]===undefined?a:+m[3],lo=Math.min(a,b),hi=Math.max(a,b);model.selectedAtoms({}).filter(x=>!x.hetflag&&(x.atom||'').trim()==='CA'&&(x.chain||'_')===ch&&x.resi>=lo&&x.resi<=hi).forEach(x=>atoms.push(x))});return atoms}
+function proJacobiSmallestEigen(A){
+  let a=A.map(r=>r.slice()),v=[[1,0,0],[0,1,0],[0,0,1]];for(let it=0;it<60;it++){let p=0,q=1,max=Math.abs(a[0][1]);if(Math.abs(a[0][2])>max){p=0;q=2;max=Math.abs(a[0][2])}if(Math.abs(a[1][2])>max){p=1;q=2;max=Math.abs(a[1][2])}if(max<1e-12)break;const phi=.5*Math.atan2(2*a[p][q],a[q][q]-a[p][p]),c=Math.cos(phi),s=Math.sin(phi);for(let k=0;k<3;k++){const apk=a[p][k],aqk=a[q][k];a[p][k]=c*apk-s*aqk;a[q][k]=s*apk+c*aqk}for(let k=0;k<3;k++){const akp=a[k][p],akq=a[k][q];a[k][p]=c*akp-s*akq;a[k][q]=s*akp+c*akq;const vkp=v[k][p],vkq=v[k][q];v[k][p]=c*vkp-s*vkq;v[k][q]=s*vkp+c*vkq}}
+  let idx=0;if(a[1][1]<a[idx][idx])idx=1;if(a[2][2]<a[idx][idx])idx=2;return norm({x:v[0][idx],y:v[1][idx],z:v[2][idx]});
+}
+function proFitMembranePlane(){
+  const side=$('memSide').value,m=proModel(side);if(!m){alert('请先载入结构');return}const atoms=proRegionAtoms(m,$('memTmRegions').value);if(atoms.length<3){alert('跨膜区至少需要 3 个 Cα；格式如 A:20-50;A:70-100');return}
+  const c=centroid(atoms.map(pos)),A=[[0,0,0],[0,0,0],[0,0,0]];atoms.forEach(a=>{const v=sub(pos(a),c),x=[v.x,v.y,v.z];for(let i=0;i<3;i++)for(let j=0;j<3;j++)A[i][j]+=x[i]*x[j]/atoms.length});let n=proJacobiSmallestEigen(A);const ex=proRegionAtoms(m,$('memExtraRegions').value);if(ex.length&&dot(sub(centroid(ex.map(pos)),c),n)<0)n={x:-n.x,y:-n.y,z:-n.z};
+  membraneModels[side]={center:c,normal:n,thickness:Math.max(5,num('memThickness',30)),visible:true,dataVer:alignDataVer,tm:$('memTmRegions').value,extra:$('memExtraRegions').value,results:null};proOverlayVer++;alignDrawKey='';renderAlign();$('memSummary').textContent=proSideName(side)+'膜平面已拟合：'+atoms.length+' 个跨膜区 Cα；'+(ex.length?'胞外方向已由参照区确定。':'未提供胞外参照区，当前正方向只是任意方向，请检查或手动翻转。');proRunMembraneTopology();
+}
+function proMembraneSigned(a,mem){return dot(sub(pos(a),mem.center),mem.normal)}
+function proMembraneRegion(a,mem){const d=proMembraneSigned(a,mem),h=mem.thickness/2;return d>h?'胞外':d<-h?'胞质':'膜内'}
+function proRunMembraneTopology(){
+  const side=$('memSide').value,mem=membraneModels[side],m=proModel(side);if(!mem||!m){alert('请先拟合膜平面');return}if(mem.dataVer!==alignDataVer){alert('膜平面基于旧坐标，请在当前叠合状态下重新拟合');return}
+  const contacts=side==='ref'?alignRefContacts:alignMobContacts,suspect=[];contacts.forEach(c=>{const ra=proMembraneRegion(c.a,mem),rb=proMembraneRegion(c.b,mem);if((ra==='胞外'&&rb==='胞质')||(ra==='胞质'&&rb==='胞外'))suspect.push({a:{chain:c.a.chain||'_',resn:c.a.resn,resi:c.a.resi,region:ra},b:{chain:c.b.chain||'_',resn:c.b.resn,resi:c.b.resi,region:rb},d:c.d})});
+  const chains=[];Object.entries(alignChainResidues(m)).forEach(([ch,v])=>{const counts={'胞外':0,'膜内':0,'胞质':0};v.atoms.forEach(a=>counts[proMembraneRegion(a,mem)]++);chains.push({chain:ch,counts})});
+  const tm=proRegionAtoms(m,mem.tm),tmOutside=tm.filter(a=>proMembraneRegion(a,mem)!=='膜内').length;mem.results={suspect,chains,tmCount:tm.length,tmOutside,time:new Date().toLocaleString()};
+  $('memSummary').textContent=proSideName(side)+'：跨膜区 '+tm.length+' 个 Cα，其中 '+tmOutside+' 个落在指定膜厚之外；胞外—胞质直接界面接触 '+suspect.length+' 对。';
+  $('memDetails').innerHTML='<div>法线=('+mem.normal.x.toFixed(3)+', '+mem.normal.y.toFixed(3)+', '+mem.normal.z.toFixed(3)+')；中心=('+mem.center.x.toFixed(2)+', '+mem.center.y.toFixed(2)+', '+mem.center.z.toFixed(2)+')；膜厚 '+mem.thickness+' Å</div>'+chains.map(c=>'<div>Chain '+proEsc(c.chain)+'：胞外 '+c.counts['胞外']+'，膜内 '+c.counts['膜内']+'，胞质 '+c.counts['胞质']+'</div>').join('')+(suspect.length?'<div style="color:#f59e0b"><b>拓扑疑点：</b>'+suspect.slice(0,30).map(c=>proEsc(c.a.chain+':'+c.a.resn+c.a.resi+'（'+c.a.region+'） ↔ '+c.b.chain+':'+c.b.resn+c.b.resi+'（'+c.b.region+'） '+c.d.toFixed(2)+' Å')).join('；')+'</div>':'<div>未检出跨胞外—胞质的直接界面接触。</div>');
+}
+function proFlipMembrane(){const side=$('memSide').value,m=membraneModels[side];if(!m){alert('请先拟合膜平面');return}m.normal={x:-m.normal.x,y:-m.normal.y,z:-m.normal.z};proOverlayVer++;alignDrawKey='';renderAlign();proRunMembraneTopology()}
+function proToggleMembranePlane(){const m=membraneModels[$('memSide').value];if(!m){alert('请先拟合膜平面');return}m.visible=!m.visible;proOverlayVer++;alignDrawKey='';renderAlign()}
+function proDrawMembraneOverlays(){
+  ['ref','mob'].forEach(side=>{const mem=membraneModels[side],model=proModel(side);if(!mem||!mem.visible||mem.dataVer!==alignDataVer||!model)return;const n=mem.normal,u=norm(cross(n,Math.abs(n.z)<.9?{x:0,y:0,z:1}:{x:1,y:0,z:0})),v=norm(cross(n,u)),atoms=model.selectedAtoms({}),size=Math.max(25,Math.min(100,atoms.length?Math.sqrt(atoms.reduce((s,a)=>{const d=dist(pos(a),mem.center);return Math.max(s,d*d)},0))*.6:50));
+    const pt=(x,y)=>({x:mem.center.x+u.x*x+v.x*y,y:mem.center.y+u.y*x+v.y*y,z:mem.center.z+u.z*x+v.z*y}),corners=[pt(-size,-size),pt(size,-size),pt(size,size),pt(-size,size)],col=side==='ref'?'#22c55e':'#38bdf8';for(let i=0;i<4;i++)viewer3d.addCylinder({start:corners[i],end:corners[(i+1)%4],radius:.08,color:col,dashed:true,fromCap:1,toCap:1});const end={x:mem.center.x+n.x*mem.thickness,y:mem.center.y+n.y*mem.thickness,z:mem.center.z+n.z*mem.thickness};viewer3d.addCylinder({start:mem.center,end,radius:.12,color:col,fromCap:1,toCap:1});viewer3d.addSphere({center:end,radius:.45,color:col});viewer3d.addLabel(proSideName(side)+'胞外方向',{position:end,fontSize:11,fontColor:'#e2e8f0',backgroundColor:'#0f172a',backgroundOpacity:.8,inFront:true});
+  });
+}
+function proAfterComplexAnalysis(){
+  proRenderConfidenceCenter();
+  if(proInterfaceData.ref&&proInterfaceData.ref.dataVer!==alignDataVer||proInterfaceData.mob&&proInterfaceData.mob.dataVer!==alignDataVer)proInterfaceData={ref:null,mob:null};
+  if(multiResults)proClearMulti();if(qcResults)qcResults.stale=true;
+  ['ref','mob'].forEach(side=>{const m=membraneModels[side];if(m&&m.dataVer!==alignDataVer)$('memSummary').textContent=proSideName(side)+'膜平面基于旧坐标，需要重新拟合。'});
+}
+
+function proExtendedReportLines(){
+  const l=[],pv=v=>v===null||v===undefined?'—':v;
+  if(qcResults){l.push('','[输入模型质量检查]'+(qcResults.stale?'（注意：该结果早于最近一次叠合，请重新运行）':''),'  参考／移动内部极端冲突残基对: '+qcResults.refClashes.length+' / '+qcResults.mobClashes.length,'  编号偏移区段: '+qcResults.offsets.map(o=>'Ref '+o.refStart+'–'+o.refEnd+' ↔ Mob '+o.mobStart+'–'+o.mobEnd+' Δ'+(o.delta>=0?'+':'')+o.delta).join('；'));qcResults.refChains.forEach(c=>l.push('  参考 Chain '+c.chain+'：'+c.length+' aa；编号跳号 '+c.numberGaps.length+'；Cα 链断裂 '+c.breaks.length));qcResults.mobChains.forEach(c=>l.push('  移动 Chain '+c.chain+'：'+c.length+' aa；编号跳号 '+c.numberGaps.length+'；Cα 链断裂 '+c.breaks.length));if(qcResults.sequence&&!qcResults.sequence.error)l.push('  理论序列：'+qcResults.sequence.refLength+' aa；模型 '+qcResults.sequence.modelLength+' aa；未建模参考位置 '+proRanges(qcResults.sequence.missing))}
+  if(multiResults){l.push('','[多模型一致性与共识界面]','  可用模型数: '+multiResults.total+'；警告: '+multiResults.warnings.length);multiResults.rows.forEach(r=>l.push('  '+r.name+'：锚链 '+r.chain+'；界面 '+pv(r.interfaceN)+'；共享 '+pv(r.sharedN)+'；冲突 '+pv(r.clashes)+'；RMSD '+pv(r.rmsd)+'；ipTM '+pv(r.iptm)+'；PAE '+pv(r.pae)+(r.error?'；错误 '+r.error:'')));l.push('  共识界面（残基:出现数/可用数）: '+multiResults.consensus.map(x=>x.atom.chain+':'+x.atom.resn+x.atom.resi+':'+x.n+'/'+multiResults.total).join('；'))}
+  const ids=Object.entries(proInterfaceData).filter(([s,d])=>d);if(ids.length){l.push('','[界面分链统计与几何候选]');ids.forEach(([side,d])=>{l.push('  '+proSideName(side)+'：');d.chains.forEach(c=>l.push('    Chain '+c.chain+'：'+c.contacts+' 对接触；涉及锚链残基 '+c.anchorRes+'；BSA≈'+(c.bsa===undefined?'未计算':pv(c.bsa))+' Å²；链对 ipTM '+pv(c.iptm)));const counts={};d.rows.forEach(r=>r.types.forEach(t=>counts[t]=(counts[t]||0)+1));l.push('    几何候选计数（同一残基对可多类）: '+JSON.stringify(counts))})}
+  if(proSelections.length||proMeasurements.length){l.push('','[命名选区与测量]');proSelections.forEach(d=>l.push('  选区 '+d.name+'：'+proSideName(d.side)+'；链 '+d.chains.join(',')+'；范围 '+d.ranges.map(r=>r[0]+'-'+r[1]).join(',')));proMeasurements.forEach(m=>l.push('  '+m.text+'：'+m.atoms.map(a=>a.chain+':'+a.resn+a.resi+':'+a.atom).join(' ↔ ')))}
+  const mems=Object.entries(membraneModels).filter(([s,m])=>m&&m.results&&m.dataVer===alignDataVer);if(mems.length){l.push('','[膜平面与拓扑辅助]');mems.forEach(([side,m])=>{l.push('  '+proSideName(side)+'：膜厚 '+m.thickness+' Å；跨膜区 '+m.results.tmCount+' Cα；膜厚之外 '+m.results.tmOutside+'；胞外—胞质直接接触疑点 '+m.results.suspect.length);m.results.suspect.forEach(c=>l.push('    '+c.a.chain+':'+c.a.resn+c.a.resi+'（'+c.a.region+'） ↔ '+c.b.chain+':'+c.b.resn+c.b.resi+'（'+c.b.region+'） '+c.d.toFixed(3)+' Å'))})}
+  return l;
+}
+
 alignUpdateModeUI();
+
+// ==================== PPI 专业扩展：状态、置信度、选择与质控 ====================
+let ppiText=null,ppiFmt='pdb',ppiName='',ppiHash='',ppiDataVer=0;
+let ppiProConf=null,ppiProCa=null,ppiPaeView=null,ppiProColorMode='default',ppiProOverlayVer=0;
+let ppiProActiveSelection=null,ppiProSelections=[],ppiProMeasurements=[],ppiProLabels=[],ppiProDisplay=null;
+let ppiProQc=null,ppiProMulti=null,ppiProMultiFiles=[],ppiProViews=[],ppiProInterface=null,ppiProMembrane=null;
+function ppiProResetForLoad(){
+  ppiProConf=null;ppiProCa=null;ppiPaeView=null;ppiAf3Iptm=null;ppiAf3Pae=null;ppiAf3Meta=null;
+  ppiProActiveSelection=null;ppiProSelections=[];ppiProMeasurements=[];ppiProLabels=[];ppiProDisplay=null;ppiProColorMode='default';ppiProOverlayVer++;
+  ppiProQc=null;ppiProMulti=null;ppiProMultiFiles=[];ppiProViews=[];ppiProInterface=null;ppiProMembrane=null;ppiConclKey='';ppiDomKey='';
+  ['af3confInfo','ppiQcDetails','ppiMultiTable','ppiMultiConsensus','ppiIfaceChainSummary','ppiIfaceDetailTable','ppiMemDetails','ppiSavedSelections','ppiPubViews'].forEach(id=>{if($(id))$(id).innerHTML=''});
+  if($('ppiMultiFiles'))$('ppiMultiFiles').value='';if($('ppiMultiDrop')){$('ppiMultiDrop').classList.remove('active');$('ppiMultiDrop').textContent='选择同系列多个 CIF/PDB 及对应 JSON；当前模型自动作为第 1 个'}
+  if($('ppiQcSummary'))$('ppiQcSummary').textContent='分别检查编号跳号、Cα 链断裂、内部极端原子冲突和 JSON–CIF 匹配；只有提供理论序列时才判断未建模残基。';
+  if($('ppiMultiSummary'))$('ppiMultiSummary').textContent='输出逐模型界面、互作类型、BSA、PAE／ipTM，以及链对和残基接触的重复出现频率。';
+  if($('ppiMemSummary'))$('ppiMemSummary').textContent='基于当前受体—配体实际接触检查胞外—胞质直接联系；仅列为拓扑疑点，不自动判错。拟合时会将链拉开距离归零。';
+}
+function ppiProPopulateChainControls(){
+  ['ppiQcSeqChain','ppiIfaceMapChain'].forEach(id=>{const el=$(id);if(!el)return;const old=el.value;el.innerHTML=ppiChains.map(c=>'<option value="'+proEsc(c)+'">'+proEsc(chainDisp(c))+' · '+(ppiChainResN[c]||0)+' aa</option>').join('');if(ppiChains.includes(old))el.value=old});
+}
+function ppiProAnalyzeConfidence(){
+  if(!ppiProConf||!ppiModel)return null;if(ppiProCa)return ppiProCa;
+  const mapping=alignConfidenceResidueMap(ppiModel,ppiProConf),order=alignConfidenceChainOrder(ppiModel,ppiProConf);
+  ppiProCa={mapping,order,interfacePae:alignPaeStats(ppiContacts,ppiProConf,mapping)};return ppiProCa;
+}
+function ppiProAfterCompute(){
+  ppiProCa=null;ppiProAnalyzeConfidence();ppiProRenderConfidence();ppiConclKey='';ppiDomKey='';
+  if(ppiProInterface&&ppiProInterface.key!==ppiComputeKey())ppiProInterface.stale=true;
+  if(ppiProMulti&&ppiProMulti.key!==ppiComputeKey()){ppiProMulti.stale=true;if($('ppiMultiSummary'))$('ppiMultiSummary').textContent='注意：链角色或互作阈值已改变，以下多模型结果需要重新运行。'}
+}
+async function ppiProLoadConfidence(fileInput){
+  const files=Array.isArray(fileInput)?fileInput:(fileInput&&typeof fileInput.length==='number'?[...fileInput]:[fileInput]).filter(Boolean);
+  if(!ppiModel){alert('请先载入 PPI 结构');return}if(!files.length)return;
+  const old=ppiProConf,merged=Object.assign(alignEmptyConfidence(),old||{});merged.files=old?old.files.slice():[];merged.sources=old?Object.assign({},old.sources):{};merged.warnings=old?old.warnings.slice():[];
+  let fd=ppiAf3Meta&&ppiAf3Meta.fd;
+  try{
+    showBusy('正在解析完整置信度 JSON …');await uiTick();
+    for(const f of files){let obj;try{obj=JSON.parse(await f.text())}catch(e){throw new Error(f.name+' JSON 解析失败：'+e.message)}alignMergeConfidence(merged,obj,f.name);if(Number.isFinite(obj.fraction_disordered))fd=obj.fraction_disordered}
+    ppiProConf=merged;ppiProCa=null;
+    const order=alignConfidenceChainOrder(ppiModel,merged),map={},paeMap={};
+    for(let i=0;i<order.length;i++)for(let j=i+1;j<order.length;j++){
+      const a=order[i],b=order[j],ip=alignChainPairMetric(merged.chainPairIptm,a,b,order);if(ip!==null)map[a+'|'+b]=ip;
+      const m=merged.chainPairPaeMin;if(Array.isArray(m)&&Array.isArray(m[i])&&Array.isArray(m[j])){const x=alignNum(m[i][j]),y=alignNum(m[j][i]),v=x===null?y:y===null?x:Math.min(x,y);if(v!==null)paeMap[a+'|'+b]=v}
+    }
+    ppiAf3Iptm=Object.keys(map).length?map:null;ppiAf3Pae=Object.keys(paeMap).length?paeMap:null;ppiAf3Meta={iptm:merged.iptm,ptm:merged.ptm,ranking:merged.rankingScore,fd};
+    ppiProAfterCompute();const ca=ppiProAnalyzeConfidence();
+    $('af3confInfo').textContent='已载入 '+merged.files.join('、')+'；全局 ipTM='+(merged.iptm===null?'—':merged.iptm.toFixed(3))+'，pTM='+(merged.ptm===null?'—':merged.ptm.toFixed(3))+'；'+ca.mapping.note+'。';
+    if(ppiChains.length>=3)ppiRunPairwise();else renderPPI();
+  }catch(e){alert('置信度 JSON 载入失败：'+e.message);console.error(e)}finally{hideBusy()}
+}
+function ppiProRenderConfidence(){
+  const cv=$('ppiPaeCanvas');if(!cv)return;const ctx=cv.getContext('2d');ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle='#0b1220';ctx.fillRect(0,0,cv.width,cv.height);ppiPaeView=null;
+  const summary=$('ppiConfidenceSummary'),matrix=$('ppiChainIptmMatrix');
+  if(!ppiProConf||!ppiProConf.pae||!ppiModel){ctx.fillStyle='#64748b';ctx.font='22px sans-serif';ctx.textAlign='center';ctx.fillText(ppiProConf?'当前 JSON 不含 PAE；可补充 full_data':'请上传该 PPI 模型含 PAE 的 full_data JSON',cv.width/2,cv.height/2);if(matrix)matrix.innerHTML='';if(summary)summary.textContent=ppiProConf?'已载入摘要指标：ipTM '+(ppiProConf.iptm===null?'—':ppiProConf.iptm.toFixed(3))+'；PAE 尚未提供。':'支持 full_data 与 summary_confidences 多文件合并；PAE 只按可靠 token 或严格尺寸匹配映射。';if(ppiProConf&&Array.isArray(ppiProConf.chainPairIptm)){const ca=ppiProAnalyzeConfidence(),order=ca.order,mat=ppiProConf.chainPairIptm;let html='<table class="ixn-table"><tr><th>ipTM</th>'+order.map(c=>'<th>'+proEsc(c)+'</th>').join('')+'</tr>';order.forEach((c1,i)=>{html+='<tr><td>'+proEsc(c1)+'</td>';order.forEach((c2,j)=>{const v=alignNum(mat[i]&&mat[i][j]);html+='<td onclick="ppiProZoomChains('+i+','+j+')" style="cursor:pointer;background:'+(v===null?'#111827':proPaeColor(30*(1-v)))+'">'+(v===null?'—':v.toFixed(2))+'</td>'});html+='</tr>'});matrix.innerHTML=html+'</table>'}return}
+  const ca=ppiProAnalyzeConfidence(),conf=ppiProConf,mapping=ca.mapping,pae=conf.pae,n=pae.length,L=64,T=44,R=24,B=58,W=cv.width-L-R,H=cv.height-T-B,step=Math.max(1,Math.ceil(n/180)),cells=Math.ceil(n/step),cw=W/cells,ch=H/cells;
+  ctx.textAlign='left';ctx.fillStyle='#cbd5e1';ctx.font='bold 20px sans-serif';ctx.fillText('PPI 模型 PAE（Å）',L,27);
+  for(let yy=0;yy<cells;yy++)for(let xx=0;xx<cells;xx++){let sum=0,count=0;for(let i=yy*step;i<Math.min(n,(yy+1)*step);i++)for(let j=xx*step;j<Math.min(n,(xx+1)*step);j++){sum+=pae[i][j];count++}ctx.fillStyle=proPaeColor(sum/(count||1));ctx.fillRect(L+xx*cw,T+yy*ch,Math.ceil(cw+.2),Math.ceil(ch+.2))}
+  const boundary=i=>{const x=L+i/n*W,y=T+i/n*H;ctx.strokeStyle='#e2e8f088';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+H);ctx.moveTo(L,y);ctx.lineTo(L+W,y);ctx.stroke()};
+  if(conf.tokenChainIds&&conf.tokenChainIds.length===n){for(let i=1;i<n;i++)if(conf.tokenChainIds[i]!==conf.tokenChainIds[i-1])boundary(i)}else{let last=null;mapping.residues.forEach((r,i)=>{const c=r.chain||'_';if(last!==null&&c!==last)boundary(i);last=c})}
+  const consensus=new Set(ppiProMulti?ppiProMulti.consensus.filter(x=>x.n>=2).map(x=>x.key):[]),point=(ia,ib,color,size)=>{if(ia===undefined||ib===undefined)return;ctx.fillStyle=color;ctx.fillRect(L+(ib+.5)/n*W-size/2,T+(ia+.5)/n*H-size/2,size,size)};
+  ppiContacts.forEach(c=>{const ia=mapping.map.get(alignConfAtomKey(c.a)),ib=mapping.map.get(alignConfAtomKey(c.b)),key=alignConfAtomKey(c.a)+'|'+alignConfAtomKey(c.b);point(ia,ib,'#ffffff',2.4);point(ib,ia,'#ffffff',2.4);if(consensus.has(key)){point(ia,ib,'#facc15',4);point(ib,ia,'#facc15',4)}});
+  ctx.fillStyle='#94a3b8';ctx.font='15px sans-serif';ctx.textAlign='center';for(let k=0;k<=5;k++){const v=Math.round((n-1)*k/5)+1;ctx.fillText(String(v),L+k/5*W,T+H+22);ctx.save();ctx.translate(18,T+k/5*H);ctx.rotate(-Math.PI/2);ctx.fillText(String(v),0,0);ctx.restore()}
+  ctx.textAlign='left';ctx.fillStyle='#facc15';ctx.fillRect(L,T+H+38,12,12);ctx.fillStyle='#94a3b8';ctx.fillText('≥2 模型共识接触',L+18,T+H+49);ctx.fillStyle='#fff';ctx.fillRect(L+155,T+H+38,10,10);ctx.fillStyle='#94a3b8';ctx.fillText('当前接触',L+171,T+H+49);ctx.fillStyle='#64748b';ctx.fillText('轴为 PAE token 顺序',L+260,T+H+49);
+  ppiPaeView={conf,mapping,n,L,T,W,H,order:ca.order};
+  const ip=ca.interfacePae,fmtPae=x=>x&&Number.isFinite(x.mean)?x.mean.toFixed(2)+' Å（中位 '+(x.median===null?'—':x.median.toFixed(2))+'；映射 '+x.mapped+'/'+x.n+'）':'—';
+  $('ppiPaeHover').textContent='PAE '+n+'×'+n+'；'+mapping.note+'。白色＝当前接触，黄色＝多模型共识接触；点击读取并定位。';
+  summary.textContent='全局 ipTM '+(conf.iptm===null?'—':conf.iptm.toFixed(3))+'；pTM '+(conf.ptm===null?'—':conf.ptm.toFixed(3))+'；当前实际接触双向 PAE 均值 '+fmtPae(ip)+'。PAE 是预测相对位置误差，ipTM 是整体界面指标，均不是实验正确率。';
+  const order=ca.order,mat=conf.chainPairIptm;if(Array.isArray(mat)&&order.length){let html='<table class="ixn-table"><tr><th>ipTM</th>'+order.map(c=>'<th>'+proEsc(c)+'</th>').join('')+'</tr>';order.forEach((c1,i)=>{html+='<tr><td>'+proEsc(c1)+'</td>';order.forEach((c2,j)=>{const v=alignNum(mat[i]&&mat[i][j]);html+='<td onclick="ppiProZoomChains('+i+','+j+')" style="cursor:pointer;background:'+(v===null?'#111827':proPaeColor(30*(1-v)))+'">'+(v===null?'—':v.toFixed(2))+'</td>'});html+='</tr>'});matrix.innerHTML=html+'</table><div style="font-size:10px;color:#64748b">点击链对定位；链对 ipTM 不替代上述实际界面 PAE。</div>'}else matrix.innerHTML='<div style="font-size:10.5px;color:#64748b">JSON 未提供可对应的 chain_pair_iptm。</div>';
+}
+function ppiProZoomChains(i,j){const order=(ppiPaeView&&ppiPaeView.order)||(ppiProCa&&ppiProCa.order);if(!order)return;const a=order[i],b=order[j];zoomToAtoms(ppiModel.selectedAtoms({}).filter(x=>!x.hetflag&&((x.chain||'_')===a||(x.chain||'_')===b)))}
+if($('ppiPaeCanvas'))$('ppiPaeCanvas').onclick=e=>{
+  if(!ppiPaeView)return;const r=e.currentTarget.getBoundingClientRect();if(!r.width||!r.height)return;const x=(e.clientX-r.left)*e.currentTarget.width/r.width,y=(e.clientY-r.top)*e.currentTarget.height/r.height,v=ppiPaeView;if(x<v.L||x>v.L+v.W||y<v.T||y>v.T+v.H)return;
+  const j=Math.min(v.n-1,Math.floor((x-v.L)/v.W*v.n)),i=Math.min(v.n-1,Math.floor((y-v.T)/v.H*v.n)),rev=new Map();v.mapping.residues.forEach(a=>{const k=v.mapping.map.get(alignConfAtomKey(a));if(k!==undefined)rev.set(k,a)});const a=rev.get(i),b=rev.get(j),pa=v.conf.pae[i][j];
+  $('ppiPaeHover').textContent='PAE['+(i+1)+','+(j+1)+'] = '+pa.toFixed(2)+' Å；'+(a?(a.chain||'_')+':'+(a.resn||'')+a.resi:'token '+(i+1))+' ↔ '+(b?(b.chain||'_')+':'+(b.resn||'')+b.resi:'token '+(j+1));if(a&&b)zoomToAtoms(proResAtoms(ppiModel,a).concat(proResAtoms(ppiModel,b)));
+};
+function ppiProIxnPae(ix){const ca=ppiProCa||ppiProAnalyzeConfidence();if(!ca||!ppiProConf||!ppiProConf.pae)return null;const i=ca.mapping.map.get(alignConfAtomKey(ix.a1)),j=ca.mapping.map.get(alignConfAtomKey(ix.a2));if(i===undefined||j===undefined)return null;const a=ppiProConf.pae[i]&&ppiProConf.pae[i][j],b=ppiProConf.pae[j]&&ppiProConf.pae[j][i];return Number.isFinite(a)&&Number.isFinite(b)?(a+b)/2:null}
+function ppiProApplyPlddtColor(){if(!ppiModel)return;const b=ppiModel.selectedAtoms({}).filter(a=>(a.atom||'').trim()==='CA'&&Number.isFinite(a.b));if(b.length<2){alert('当前结构未检测到可用于着色的 pLDDT／B-factor');return}ppiProColorMode='plddt';renderPPI()}
+function ppiProResetColor(){ppiProColorMode='default';renderPPI()}
+function ppiProExportPaeSvg(){
+  const v=ppiPaeView;if(!v){alert('请先上传并显示 PAE');return}const n=v.n,N=Math.min(120,n),step=n/N,W=540,H=540,L=60,T=50,cw=W/N,ch=H/N;let s='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="650" viewBox="0 0 640 650"><rect width="100%" height="100%" fill="#0b1220"/><text x="60" y="28" fill="#e2e8f0" font-family="sans-serif" font-size="18">PPI model PAE (Å)</text>';
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){let sum=0,c=0;for(let y=Math.floor(i*step);y<Math.min(n,Math.floor((i+1)*step));y++)for(let x=Math.floor(j*step);x<Math.min(n,Math.floor((j+1)*step));x++){sum+=v.conf.pae[y][x];c++}s+='<rect x="'+(L+j*cw).toFixed(2)+'" y="'+(T+i*ch).toFixed(2)+'" width="'+(cw+.05).toFixed(2)+'" height="'+(ch+.05).toFixed(2)+'" fill="'+proPaeColor(sum/(c||1))+'"/>'}s+='<text x="60" y="620" fill="#94a3b8" font-family="sans-serif" font-size="12">0–30 Å; vector sampling '+N+'×'+N+'; original '+n+'×'+n+'.</text></svg>';proDownload(s,'PPI_PAE.svg','image/svg+xml;charset=utf-8');
+}
+function ppiProDescriptor(){return{side:'ppi',chains:$('ppiSelChains').value.split(/[,，;；\s]+/).filter(Boolean),ranges:proParseNumRanges($('ppiSelRanges').value),resn:$('ppiSelResn').value.split(/[,，;；\s]+/).filter(Boolean).map(x=>x.toUpperCase()),atom:$('ppiSelAtom').value.trim()||'CA',around:Math.max(0,num('ppiSelAround',0)),name:$('ppiSelName').value.trim(),color:$('ppiSelColor').value}}
+function ppiProBuildSelection(save){const d=ppiProDescriptor(),atoms=proSelectAtoms(d);if(!atoms.length){alert('当前选择规则未匹配到原子');return}ppiProActiveSelection=d;if(save){if(!d.name)d.name='选区 '+(ppiProSelections.length+1);ppiProSelections.push(JSON.parse(JSON.stringify(d)));ppiProRenderSelections()}const residues=new Set(atoms.map(a=>(a.chain||'_')+':'+a.resi));$('ppiSelectionResult').textContent=(d.name||'当前选区')+'：'+atoms.length+' 个原子，'+residues.size+' 个残基。测量模式将取 '+d.atom+' 原子。';ppiProSelectionAction('zoom')}
+function ppiProRenderSelections(){$('ppiSavedSelections').innerHTML=ppiProSelections.map((d,i)=>'<div class="diff-row both"><span onclick="ppiProLoadSelection('+i+')">'+proEsc(d.name)+' · '+proEsc(d.chains.join(',')||'全部链')+'</span><span style="margin-left:auto;cursor:pointer" onclick="ppiProDeleteSelection('+i+')">×</span></div>').join('')}
+function ppiProLoadSelection(i){const d=ppiProSelections[i];if(!d)return;ppiProActiveSelection=d;$('ppiSelChains').value=d.chains.join(',');$('ppiSelRanges').value=d.ranges.map(r=>r[0]===r[1]?r[0]:r[0]+'-'+r[1]).join(',');$('ppiSelResn').value=d.resn.join(',');$('ppiSelAtom').value=d.atom;$('ppiSelAround').value=d.around;$('ppiSelName').value=d.name;$('ppiSelColor').value=d.color;ppiProSelectionAction('zoom')}
+function ppiProDeleteSelection(i){ppiProSelections.splice(i,1);ppiProRenderSelections()}
+function ppiProSelectionAction(action){
+  const d=ppiProActiveSelection;if(!d){alert('请先建立选区');return}const atoms=proSelectAtoms(d);if(!atoms.length){alert('选区在当前模型中不存在');return}
+  if(action==='zoom'){zoomToAtoms(atoms);return}if(action==='surface'){const by=new Map();atoms.forEach(a=>{const k=a.chain||'_';if(!by.has(k))by.set(k,new Set());by.get(k).add(a.resi)});by.forEach((resis,ch)=>viewer3d.addSurface('VWS',{color:d.color,opacity:.65},{model:ppiModel,chain:ch,resi:[...resis]}));fixSurfMats(viewer3d);viewer3d.render();return}
+  if(action==='label'){atoms.filter(a=>(a.atom||'').trim()==='CA').slice(0,100).forEach(a=>ppiProLabels.push(proAtomDesc(a,'ppi')))}else if(action==='hide')ppiProDisplay={mode:'hide',desc:d};else if(action==='isolate')ppiProDisplay={mode:'isolate',desc:d,style:'cartoon'};else ppiProDisplay={mode:'style',desc:d,style:action};ppiProOverlayVer++;ppiDrawKey='';renderPPI();
+}
+function ppiProMeasureSelection(){
+  const d=ppiProActiveSelection;if(!d){alert('请先建立选区');return}const exploded=num('explode-ppi',0);restorePpiCoords();const atoms=proSelectAtoms(d,true);if(![2,3,4].includes(atoms.length)){applyPpiExplode(exploded);alert('测量需要所选残基恰好提供 2、3 或 4 个 '+d.atom+' 原子；当前为 '+atoms.length+' 个');return}
+  const p=atoms.map(pos);let text;if(p.length===2)text='距离 '+dist(p[0],p[1]).toFixed(3)+' Å';else if(p.length===3)text='夹角 '+angle3pts(p[0],p[1],p[2]).toFixed(2)+'°';else text='二面角 '+proDihedral(p[0],p[1],p[2],p[3]).toFixed(2)+'°';ppiProMeasurements.push({atoms:atoms.map(a=>proAtomDesc(a,'ppi')),text});applyPpiExplode(exploded);$('ppiSelectionResult').textContent=text+'；'+atoms.map(a=>(a.chain||'_')+':'+(a.resn||'')+a.resi+':'+(a.atom||'')).join(' ↔ ');ppiProOverlayVer++;ppiDrawKey='';renderPPI();
+}
+function ppiProClearOverlays(){ppiProMeasurements=[];ppiProLabels=[];ppiProDisplay=null;ppiProOverlayVer++;ppiDrawKey='';renderPPI();$('ppiSelectionResult').textContent='测量、选区标签及隐藏／隔离状态已清除。'}
+function ppiProApplyDisplayState(){
+  if(!ppiProDisplay||!ppiModel)return;const d=ppiProDisplay;if(d.mode==='isolate')viewer3d.setStyle({model:ppiModel},{cartoon:{hidden:true},stick:{hidden:true},sphere:{hidden:true}});if(d.mode==='hide'){proSetSelectionStyle(d.desc,{cartoon:{hidden:true},stick:{hidden:true},sphere:{hidden:true}});return}const c=d.desc.color||'#facc15',style=d.style==='stick'?{stick:{color:c,radius:.16}}:d.style==='sphere'?{sphere:{color:c,scale:.35}}:{cartoon:{color:c,opacity:1,arrows:true,style:'rectangle',thickness:.45}};proSetSelectionStyle(d.desc,style);
+}
+function ppiProDrawOverlays(){
+  ppiProMeasurements.forEach(m=>{const atoms=m.atoms.map(proFindAtom).filter(Boolean);if(atoms.length!==m.atoms.length)return;for(let i=1;i<atoms.length;i++)viewer3d.addCylinder({start:pos(atoms[i-1]),end:pos(atoms[i]),radius:.045,color:'#facc15',dashed:true,fromCap:1,toCap:1});viewer3d.addLabel(m.text,{position:centroid(atoms.map(pos)),fontSize:12,fontColor:'#0f172a',backgroundColor:'#facc15',backgroundOpacity:.9,inFront:true})});
+  ppiProLabels.forEach(d=>{const a=proFindAtom(d);if(a)viewer3d.addLabel(d.chain+':'+d.resn+d.resi,{position:pos(a),fontSize:num('lsize-ppi',11),fontColor:'#0f172a',backgroundColor:'#facc15',backgroundOpacity:.88,inFront:true})});if(typeof ppiProDrawMembraneOverlay==='function')ppiProDrawMembraneOverlay();
+}
+function ppiProRunQC(){
+  if(!ppiModel){alert('请先载入结构');return}showBusy('正在执行 PPI 单模型质控 …');setTimeout(()=>{try{
+    const chains=proChainQc(ppiModel),clashes=proInternalClashes(ppiModel),ca=ppiProAnalyzeConfidence();let sequence=null;const raw=$('ppiQcSequence').value.trim();
+    if(raw){const seq=raw.split(/\r?\n/).filter(l=>!l.startsWith('>')).join('').replace(/[^A-Za-z]/g,'').toUpperCase(),ch=$('ppiQcSeqChain').value,atoms=(alignChainResidues(ppiModel)[ch]||{}).atoms||[],ms=atoms.map(a=>AA3TO1[(a.resn||'').toUpperCase()]||'X').join('');if(seq.length<3)sequence={error:'理论序列过短或无法识别'};else if(!ms.length)sequence={error:'所选链没有可比对残基'};else{const aln=nwAlign(seq,ms),refMatched=new Set(),mobMatched=new Set();let ident=0;aln.pairs.forEach(([i,j])=>{refMatched.add(i);mobMatched.add(j);if(seq[i]===ms[j])ident++});sequence={chain:ch,refLength:seq.length,modelLength:ms.length,identity:aln.pairs.length?100*ident/aln.pairs.length:0,missing:[...Array(seq.length).keys()].filter(i=>!refMatched.has(i)).map(i=>i+1),extra:[...Array(ms.length).keys()].filter(i=>!mobMatched.has(i)).map(i=>atoms[i].resi),pairs:aln.pairs.length}}}
+    ppiProQc={chains,clashes,sequence,mappingNote:ca?ca.mapping.note:'未上传置信度 JSON',mapped:ca?ca.mapping.map.size:0,residues:ca?ca.mapping.residues.length:0,structureVer:ppiDataVer,time:new Date().toLocaleString()};
+    $('ppiQcDetails').innerHTML=chains.map(c=>'<div><b>Chain '+proEsc(c.chain)+'</b>：'+c.length+' aa，编号 '+c.first+'–'+c.last+'；跳号 '+(c.numberGaps.length?proEsc(c.numberGaps.join(', ')):'无')+'；Cα>4.5 Å 链断裂 '+(c.breaks.length?proEsc(c.breaks.slice(0,8).join('；')):'无')+'</div>').join('')+'<div><b>内部极端冲突（&lt;0.8 Å，不同残基）</b>：'+clashes.length+' 对残基。'+(clashes.length?'最近：'+proEsc(clashes.slice(0,5).map(c=>(c.a.chain||'_')+':'+c.a.resn+c.a.resi+' ↔ '+(c.b.chain||'_')+':'+c.b.resn+c.b.resi+' '+c.d.toFixed(3)+' Å').join('；')):'')+'</div>'+'<div><b>JSON–CIF</b>：'+proEsc(ppiProQc.mappingNote)+'；已映射 '+ppiProQc.mapped+'/'+ppiProQc.residues+' 个蛋白残基。</div>'+(sequence?'<div><b>理论序列</b>：'+(sequence.error?proEsc(sequence.error):'参考 '+sequence.refLength+' aa，模型 '+sequence.modelLength+' aa，一致性 '+sequence.identity.toFixed(1)+'%；未建模参考位置 '+proRanges(sequence.missing)+'；模型额外未匹配残基 '+proRanges(sequence.extra))+'</div>':'');
+    $('ppiQcSummary').textContent='质控完成：内部极端冲突 '+clashes.length+' 对；编号跳号 '+chains.reduce((n,c)=>n+c.numberGaps.length,0)+' 处；Cα 链断裂 '+chains.reduce((n,c)=>n+c.breaks.length,0)+' 处。这些指标需分别核查。';
+  }catch(e){alert('质控失败：'+e.message);console.error(e)}finally{hideBusy()}},30);
+}
+function ppiProExportQcCsv(){if(!ppiProQc){alert('请先运行质控');return}let csv='链,残基数,首编号,末编号,编号跳号,Cα链断裂\n';ppiProQc.chains.forEach(c=>{csv+=[c.chain,c.length,c.first,c.last,c.numberGaps.join('|'),c.breaks.join('|')].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')+'\n'});csv+='\n内部极端冲突残基A,残基B,最小距离_A\n';ppiProQc.clashes.forEach(c=>{csv+='"'+c.a.chain+':'+c.a.resn+c.a.resi+'","'+c.b.chain+':'+c.b.resn+c.b.resi+'",'+c.d+'\n'});proDownload('\ufeff'+csv,'PPI_模型质控.csv','text/csv;charset=utf-8')}
+function ppiProConclusionHtml(){
+  const ca=ppiProCa||ppiProAnalyzeConfidence();let s='';if(ca&&ppiProConf){const p=ca.interfacePae;s+='<b style="color:#22d3ee">预测置信度</b>：全局 ipTM '+(ppiProConf.iptm===null?'—':ppiProConf.iptm.toFixed(3))+'；实际接触 PAE 均值 '+(p&&p.mean!==null?p.mean.toFixed(2)+' Å（'+p.mapped+'/'+p.n+' 对）':'—')+'。'+proEsc(ca.mapping.note)+'。<br>'}
+  if(ppiProMulti){const n=ppiProMulti.total,full=ppiProMulti.consensus.filter(x=>x.n===n).length;s+='<b style="color:#22d3ee">多模型重复性</b>：'+n+' 个可用模型；全部模型重复出现的接触 '+full+' 对'+(ppiProMulti.stale?'；<span style="color:#f59e0b">参数已变，需重跑</span>':'')+'。<br>'}return s;
+}
+
+// ==================== PPI 多模型重复性与共识接触 ====================
+function ppiProMapAllChains(base,other){
+  const b=alignChainResidues(base),o=alignChainResidues(other),candidates=[];Object.keys(b).forEach(bc=>Object.keys(o).forEach(oc=>{const map=proMapAnchorChains(base,bc,other,oc);candidates.push({bc,oc,map,score:map.score})}));candidates.sort((a,b)=>b.score-a.score);
+  const usedB=new Set(),usedO=new Set(),maps={};candidates.forEach(c=>{if(c.score<.5||usedB.has(c.bc)||usedO.has(c.oc))return;usedB.add(c.bc);usedO.add(c.oc);const toBase=new Map();c.map.pairs.forEach(p=>toBase.set(alignConfAtomKey(p.b),alignConfAtomKey(p.a)));maps[c.bc]={other:c.oc,score:c.score,toBase}});return{maps,otherChains:Object.keys(o)};
+}
+async function ppiProRunMulti(){
+  if(!ppiModel){alert('请先载入 PPI 结构');return}const rec=ppiChains.filter(c=>ppiChainRoles[c]==='receptor'),lig=ppiChains.filter(c=>ppiChainRoles[c]==='ligand');if(!rec.length||!lig.length){alert('请先至少各选一条受体链和配体链');return}if(!ppiProMultiFiles.length){alert('请选择至少一个额外模型；可同时选择对应 JSON');return}
+  const grouped=proGroupMultiFiles(ppiProMultiFiles),warnings=grouped.warnings.slice(),rows=[],consensus=new Map(),chainCounts=new Map(),key=ppiComputeKey();restorePpiCoords();computePPI();ppiCacheKey=key;
+  const baseStats=computePairStats(rec,lig,ppiModel),basePairs=[];for(let i=0;i<ppiChains.length;i++)for(let j=i+1;j<ppiChains.length;j++)basePairs.push([ppiChains[i],ppiChains[j]]);
+  const bump=(a,b)=>{const k=a+'|'+b;if(!consensus.has(k))consensus.set(k,{key:k,aKey:a,bKey:b,n:0});consensus.get(k).n++};
+  baseStats.contacts.forEach(c=>bump(alignConfAtomKey(c.a),alignConfAtomKey(c.b)));
+  for(const [a,b] of basePairs){const s=computePairStats([a],[b],ppiModel);if(s.contacts.length)chainCounts.set(a+'|'+b,1)}
+  const basePae=ppiProConf?alignPaeStats(baseStats.contacts,ppiProConf,ppiProAnalyzeConfidence().mapping):null;
+  rows.push({name:(ppiName||'当前结构')+'（当前）',interfaceN:baseStats.eff,raw:baseStats.raw,total:baseStats.total,bsa:baseStats.bsa,counts:baseStats.counts,iptm:ppiProConf&&ppiProConf.iptm,pae:basePae&&basePae.mean,error:''});
+  showBusy('正在准备 PPI 多模型分析 …');await uiTick();
+  try{
+    for(const g of grouped.groups.values()){
+      if(g.structures.length!==1)continue;const sf=g.structures[0];let model=null;
+      try{
+        showBusy('多模型 PPI：正在解析 '+sf.name+' …');await uiTick();const text=await sf.text(),conf=alignEmptyConfidence();for(const jf of g.jsons){try{alignMergeConfidence(conf,JSON.parse(await jf.text()),jf.name)}catch(e){warnings.push(jf.name+'：'+e.message)}}
+        model=viewer3d.addModel(text,/cif/i.test(sf.name)?'cif':'pdb',{keepH:true});normalizeHydrogens(model);if(!model.selectedAtoms({}).length)throw new Error('未解析到原子');
+        const mapped=ppiProMapAllChains(ppiModel,model),missing=ppiChains.filter(c=>!mapped.maps[c]);if(missing.length)throw new Error('以下当前链未找到可靠同源映射：'+missing.join(','));
+        const extra=mapped.otherChains.filter(c=>!Object.values(mapped.maps).some(x=>x.other===c));if(extra.length)warnings.push(sf.name+' 的额外链 '+extra.join(',')+' 未纳入当前链角色分析');
+        const mr=rec.map(c=>mapped.maps[c].other),ml=lig.map(c=>mapped.maps[c].other),stats=computePairStats(mr,ml,model),mappedContacts=[],presentPairs=[],byOther={};Object.values(mapped.maps).forEach(m=>byOther[m.other]=m);
+        stats.contacts.forEach(c=>{const ma=byOther[c.a.chain||'_'],mb=byOther[c.b.chain||'_'];if(!ma||!mb)throw new Error('接触链超出已映射链集合：'+(c.a.chain||'_')+'／'+(c.b.chain||'_'));const a=ma.toBase.get(alignConfAtomKey(c.a)),b=mb.toBase.get(alignConfAtomKey(c.b));if(a&&b)mappedContacts.push([a,b])});
+        for(const [a,b] of basePairs){const s=computePairStats([mapped.maps[a].other],[mapped.maps[b].other],model);if(s.contacts.length)presentPairs.push(a+'|'+b)}
+        mappedContacts.forEach(([a,b])=>bump(a,b));presentPairs.forEach(k=>chainCounts.set(k,(chainCounts.get(k)||0)+1));
+        const cm=alignConfidenceResidueMap(model,conf),ps=alignPaeStats(stats.contacts,conf,cm);rows.push({name:sf.name,interfaceN:stats.eff,raw:stats.raw,total:stats.total,bsa:stats.bsa,counts:stats.counts,iptm:conf.iptm,pae:ps&&ps.mean,error:''});
+      }catch(e){rows.push({name:sf.name,interfaceN:null,raw:null,total:null,bsa:null,counts:null,iptm:null,pae:null,error:e.message});warnings.push(sf.name+'：'+e.message);console.error(e)}finally{if(model){try{viewer3d.removeModel(model)}catch(e){}}}
+    }
+    const total=rows.filter(r=>!r.error).length,residueLookup=new Map();Object.values(alignChainResidues(ppiModel)).flatMap(v=>v.atoms).forEach(a=>residueLookup.set(alignConfAtomKey(a),a));
+    const consensusRows=[...consensus.values()].map(x=>({...x,a:residueLookup.get(x.aKey),b:residueLookup.get(x.bKey)})).filter(x=>x.a&&x.b).sort((a,b)=>b.n-a.n||a.a.resi-b.a.resi);
+    const chainConsensus=basePairs.map(([a,b])=>({a,b,n:chainCounts.get(a+'|'+b)||0}));
+    ppiProMulti={rows,warnings,consensus:consensusRows,chainConsensus,total,time:new Date().toLocaleString(),key,stale:false};ppiProRenderMulti();ppiProRenderConfidence();ppiConclKey='';renderPPI();
+  }finally{hideBusy()}
+}
+function ppiProRenderMulti(){
+  const r=ppiProMulti;if(!r){$('ppiMultiSummary').textContent='已清除。';$('ppiMultiTable').innerHTML='';$('ppiMultiConsensus').innerHTML='';ppiProRenderConfidence();return}const ok=r.rows.filter(x=>!x.error),vals=ok.map(x=>x.interfaceN),fmt=x=>Number.isFinite(x)?x.toFixed(2):'—';
+  $('ppiMultiSummary').textContent='共 '+r.total+' 个可用模型；有效界面残基范围 '+(vals.length?Math.min(...vals)+'–'+Math.max(...vals):'—')+'；全部模型重复的接触 '+r.consensus.filter(x=>x.n===r.total).length+' 对；警告 '+r.warnings.length+' 条。'+(r.stale?' 参数已改变，请重新运行。':'');
+  let html='<table class="ixn-table"><tr><th>模型</th><th>有效/原始界面</th><th>接触候选</th><th>BSA</th><th>ipTM</th><th>实际界面PAE</th></tr>';r.rows.forEach(x=>{html+='<tr title="'+proEsc(x.error)+'"><td>'+proEsc(x.name)+'</td><td>'+(x.interfaceN??'—')+'/'+(x.raw??'—')+'</td><td>'+(x.total??'—')+'</td><td>'+(Number.isFinite(x.bsa)?x.bsa.toFixed(1):'—')+'</td><td>'+fmt(x.iptm)+'</td><td>'+fmt(x.pae)+'</td></tr>'});$('ppiMultiTable').innerHTML=html+'</table>'+(r.warnings.length?'<div style="color:#f59e0b;font-size:10px">'+proEsc(r.warnings.join('；'))+'</div>':'');
+  $('ppiMultiConsensus').innerHTML='<div style="font-size:11px;color:#facc15;margin:6px 0">链对接触重复性</div>'+r.chainConsensus.map(x=>'<div class="diff-row both"><span>'+proEsc(chainTag(x.a))+' ↔ '+proEsc(chainTag(x.b))+'</span><span style="margin-left:auto">'+x.n+'/'+r.total+'</span></div>').join('')+'<div style="font-size:11px;color:#facc15;margin:8px 0 4px">残基接触共识（点击定位）</div>'+r.consensus.slice(0,100).map((x,i)=>'<div class="diff-row both" onclick="ppiProFocusConsensus('+i+')"><span>'+proEsc(chainTag(x.a.chain||'_'))+':'+x.a.resn+x.a.resi+' ↔ '+proEsc(chainTag(x.b.chain||'_'))+':'+x.b.resn+x.b.resi+'</span><span style="margin-left:auto">'+x.n+'/'+r.total+'</span></div>').join('');
+}
+function ppiProFocusConsensus(i){const x=ppiProMulti&&ppiProMulti.consensus[i];if(x)zoomToAtoms(proResAtoms(ppiModel,x.a).concat(proResAtoms(ppiModel,x.b)))}
+function ppiProExportMultiCsv(){if(!ppiProMulti){alert('暂无多模型结果');return}let csv='模型,有效界面残基,原始界面残基,接触候选数,BSA_A2,ipTM,实际界面PAE_A,互作类型计数,错误\n';ppiProMulti.rows.forEach(r=>{csv+=[r.name,r.interfaceN,r.raw,r.total,r.bsa,r.iptm,r.pae,r.counts?JSON.stringify(r.counts):'',r.error].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')+'\n'});csv+='\n链对,出现模型数,可用模型数\n';ppiProMulti.chainConsensus.forEach(x=>csv+='"'+chainTag(x.a)+'↔'+chainTag(x.b)+'",'+x.n+','+ppiProMulti.total+'\n');csv+='\n残基接触,出现模型数,可用模型数\n';ppiProMulti.consensus.forEach(x=>csv+='"'+x.a.chain+':'+x.a.resn+x.a.resi+'↔'+x.b.chain+':'+x.b.resn+x.b.resi+'",'+x.n+','+ppiProMulti.total+'\n');proDownload('\ufeff'+csv,'PPI_多模型共识.csv','text/csv;charset=utf-8')}
+function ppiProClearMulti(){ppiProMulti=null;ppiProMultiFiles=[];if($('ppiMultiFiles'))$('ppiMultiFiles').value='';if($('ppiMultiDrop')){$('ppiMultiDrop').classList.remove('active');$('ppiMultiDrop').textContent='选择同系列多个 CIF/PDB 及对应 JSON；当前模型自动作为第 1 个'}ppiProRenderMulti();ppiConclKey='';renderPPI()}
+if($('ppiMultiDrop')){const d=$('ppiMultiDrop'),f=$('ppiMultiFiles');d.onclick=()=>f.click();f.onchange=e=>{ppiProMultiFiles=[...e.target.files];d.classList.toggle('active',!!ppiProMultiFiles.length);d.textContent=ppiProMultiFiles.length?'已选择 '+ppiProMultiFiles.length+' 个文件':'选择同系列多个 CIF/PDB 及对应 JSON'};d.ondragover=e=>e.preventDefault();d.ondrop=e=>{e.preventDefault();ppiProMultiFiles=[...e.dataTransfer.files];d.classList.add('active');d.textContent='已选择 '+ppiProMultiFiles.length+' 个文件'}}
+
+// ==================== PPI 论文输出、项目、界面明细与膜拓扑 ====================
+if($('ppiPubTransparent'))$('ppiPubTransparent').onclick=()=>$('ppiPubTransparent').classList.toggle('on');
+function ppiProApplyPalette(){const mode=$('ppiPubPalette').value,cb=['#0072B2','#E69F00','#009E73','#D55E00','#CC79A7','#56B4E9','#F0E442','#7F8FA6'];ppiChains.forEach((c,i)=>{ppiChainColors[c]=mode==='colorblind'?cb[i%cb.length]:mode==='gray'?(ppiChainRoles[c]==='ligand'?['#9ca3af','#6b7280','#d1d5db'][i%3]:cb[i%cb.length]):PPI_CHAIN_PALETTE[i%PPI_CHAIN_PALETTE.length]});ppiProColorMode='default';ppiBuildChainUI();renderPPI()}
+async function ppiProExportPng(){if(!ppiModel)return;const scale=+$('ppiPubScale').value||3,dpi=+$('ppiPubDpi').value||300,bg=$('bg-ppi').value,transparent=on('ppiPubTransparent');showBusy('正在导出 PPI 高清 PNG …');try{viewer3d.setBackgroundColor(bg,transparent?0:1);viewer3d.render();let uri=hiResURI(viewer3d,scale);if(transparent)uri=await proTransparentUri(uri,bg);uri=pngWithDpi(uri,dpi);const a=document.createElement('a');a.href=uri;a.download='PPI_publication_'+scale+'x_'+dpi+'dpi.png';a.click()}catch(e){alert('PNG 导出失败：'+e.message)}finally{try{viewer3d.setBackgroundColor(bg);viewer3d.render()}catch(e){}hideBusy()}}
+function ppiProSaveView(){if(!ppiModel)return;const name=$('ppiPubViewName').value.trim()||'视角 '+(ppiProViews.length+1);ppiProViews.push({name,view:viewer3d.getView()});$('ppiPubViewName').value='';ppiProRenderViews()}
+function ppiProRenderViews(){$('ppiPubViews').innerHTML=ppiProViews.map((v,i)=>'<div class="diff-row both"><span onclick="ppiProApplyView('+i+')">'+proEsc(v.name)+'</span><span style="margin-left:auto;cursor:pointer" onclick="ppiProDeleteView('+i+')">×</span></div>').join('')}
+function ppiProApplyView(i){const v=ppiProViews[i];if(v){viewer3d.setView(v.view);viewer3d.render()}}
+function ppiProDeleteView(i){ppiProViews.splice(i,1);ppiProRenderViews()}
+async function ppiProExportCombined(){
+  if(!ppiPaeView){alert('请先在置信度中心显示 PAE 热图');return}showBusy('正在生成 PPI 结构＋PAE 组合图 …');try{const scale=Math.min(2,+$('ppiPubScale').value||2);let uri=hiResURI(viewer3d,scale);if(on('ppiPubTransparent'))uri=await proTransparentUri(uri,$('bg-ppi').value);const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=uri});const cv=document.createElement('canvas');cv.width=2600;cv.height=1500;const ctx=cv.getContext('2d');ctx.fillStyle=on('ppiPubTransparent')?'rgba(0,0,0,0)':'#0b1220';ctx.fillRect(0,0,cv.width,cv.height);const leftW=1660,top=110,bottom=140,availH=cv.height-top-bottom,ratio=Math.min(leftW/img.width,availH/img.height),w=img.width*ratio,h=img.height*ratio;ctx.drawImage(img,(leftW-w)/2,top+(availH-h)/2,w,h);const pc=$('ppiPaeCanvas'),pr=Math.min(840/pc.width,availH/pc.height),pw=pc.width*pr,ph=pc.height*pr;ctx.drawImage(pc,leftW+(900-pw)/2,top+(availH-ph)/2,pw,ph);ctx.fillStyle='#e2e8f0';ctx.font='bold 34px sans-serif';ctx.fillText('ProLigView PPI 结构与界面置信度',45,55);ctx.font='24px sans-serif';ctx.fillStyle='#94a3b8';ctx.fillText('结构视图',45,95);ctx.fillText('PAE：当前 PPI 模型',leftW+20,95);ctx.font='20px sans-serif';ctx.fillText('有效界面 '+ppiIfaceStats.eff+'；接触候选 '+ppiIxnData.length+'；BSA '+(Number.isFinite(ppiBsa)?Math.round(ppiBsa)+' Å²':'—'),45,cv.height-55);ctx.fillText('几何分析与预测置信度不构成实验互作证据',45,cv.height-25);const out=document.createElement('a');out.href=pngWithDpi(cv.toDataURL('image/png'),+$('ppiPubDpi').value||300);out.download='PPI_结构_PAE组合图.png';out.click()}catch(e){alert('组合图导出失败：'+e.message);console.error(e)}finally{hideBusy()}
+}
+function ppiProControlState(){const controls={},toggles={};document.querySelectorAll('#tab-ppi input, #tab-ppi select, #tab-ppi textarea').forEach(el=>{if(el.id&&el.type!=='file')controls[el.id]=el.value});document.querySelectorAll('#tab-ppi .toggle').forEach(el=>{if(el.id)toggles[el.id]=el.classList.contains('on')});return{controls,toggles}}
+async function ppiProSerialize(){if(ppiText&&!ppiHash)ppiHash=await sha256Text(ppiText);return{format:'ProLigView-ppi-project',version:PROLIGVIEW_VERSION,savedAt:new Date().toISOString(),ppi:{text:ppiText,fmt:ppiFmt,name:ppiName,hash:ppiHash,conf:ppiProConf},state:ppiProControlState(),roles:ppiChainRoles,colors:ppiChainColors,names:ppiChainNames,annotations:ppiSeqAnnots,seqChain:ppiSeqChain,selections:ppiProSelections,views:ppiProViews,measurements:ppiProMeasurements,labels:ppiProLabels,display:ppiProDisplay,membrane:ppiProMembrane,view:viewer3d.getView()}}
+async function ppiProSaveLocal(){try{if(!ppiText){alert('请先载入结构');return}showBusy('正在保存 PPI 项目到本机浏览器 …');const data=await ppiProSerialize(),db=await proOpenDb();await new Promise((res,rej)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(data,'ppi-current');tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});$('ppiProjectStatus').textContent='已保存到本机浏览器：'+new Date().toLocaleString()+'。包含结构与 JSON，可离线恢复。'}catch(e){alert('PPI 项目保存失败：'+e.message)}finally{hideBusy()}}
+async function ppiProRestoreLocal(){try{const db=await proOpenDb(),data=await new Promise((res,rej)=>{const r=db.transaction('projects').objectStore('projects').get('ppi-current');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});if(!data){alert('浏览器中尚无保存的 PPI 项目');return}await ppiProRestore(data);$('ppiProjectStatus').textContent='已恢复浏览器 PPI 项目：'+(data.savedAt||'')}catch(e){alert('PPI 项目恢复失败：'+e.message)}}
+async function ppiProExportProject(){try{if(!ppiText){alert('请先载入结构');return}showBusy('正在导出 PPI 项目 …');proDownload(JSON.stringify(await ppiProSerialize()),'PPI_完整项目.proligview.json','application/json;charset=utf-8')}catch(e){alert('项目导出失败：'+e.message)}finally{hideBusy()}}
+function ppiProSyncLegacyConfidence(){
+  ppiAf3Iptm=null;ppiAf3Pae=null;ppiAf3Meta=null;if(!ppiProConf||!ppiModel)return;const c=ppiProConf,order=alignConfidenceChainOrder(ppiModel,c),map={},pm={};for(let i=0;i<order.length;i++)for(let j=i+1;j<order.length;j++){const a=order[i],b=order[j],ip=alignChainPairMetric(c.chainPairIptm,a,b,order);if(ip!==null)map[a+'|'+b]=ip;const m=c.chainPairPaeMin;if(Array.isArray(m)&&Array.isArray(m[i])&&Array.isArray(m[j])){const x=alignNum(m[i][j]),y=alignNum(m[j][i]),v=x===null?y:y===null?x:Math.min(x,y);if(v!==null)pm[a+'|'+b]=v}}ppiAf3Iptm=Object.keys(map).length?map:null;ppiAf3Pae=Object.keys(pm).length?pm:null;ppiAf3Meta={iptm:c.iptm,ptm:c.ptm,ranking:c.rankingScore,fd:null};
+}
+async function ppiProRestore(data){
+  if(!data||data.format!=='ProLigView-ppi-project'||!data.ppi||!data.ppi.text)throw new Error('不是有效的 PPI 项目文件');showBusy('正在恢复 PPI 项目 …');try{
+    if(ppiModel)viewer3d.removeModel(ppiModel);const p=data.ppi;ppiText=p.text;ppiFmt=p.fmt||'pdb';ppiName=p.name||'';ppiHash=p.hash||'';ppiProConf=p.conf||null;ppiDataVer++;ppiModel=viewer3d.addModel(ppiText,ppiFmt,{keepH:true});normalizeHydrogens(ppiModel);const all=ppiModel.selectedAtoms({});if(!all.length)throw new Error('项目结构未解析到原子');
+    ppiChains=[...new Set(all.filter(a=>!a.hetflag).map(a=>a.chain||'_'))].sort();ppiChainRoles=data.roles||{};ppiChainColors=data.colors||{};ppiChainNames=data.names||{};ppiChains.forEach((c,i)=>{if(!ppiChainRoles[c])ppiChainRoles[c]=i===0?'receptor':'ligand';if(!ppiChainColors[c])ppiChainColors[c]=PPI_CHAIN_PALETTE[i%PPI_CHAIN_PALETTE.length]});ppiChainResN={};ppiChains.forEach(ch=>{const rs=new Set();all.forEach(a=>{if(!a.hetflag&&(a.chain||'_')===ch)rs.add(a.resi)});ppiChainResN[ch]=rs.size});
+    Object.entries(data.state&&data.state.controls||{}).forEach(([id,v])=>{const el=$(id);if(el&&el.type!=='file')el.value=v});Object.entries(data.state&&data.state.toggles||{}).forEach(([id,v])=>{const el=$(id);if(el)el.classList.toggle('on',!!v)});
+    ppiProActiveSelection=null;ppiProSelections=data.selections||[];ppiProMeasurements=data.measurements||[];ppiProLabels=data.labels||[];ppiProDisplay=data.display||null;ppiProViews=data.views||[];ppiProMembrane=data.membrane||null;ppiProQc=null;ppiProMulti=null;ppiProMultiFiles=[];ppiProInterface=null;ppiProCa=null;ppiProColorMode='default';ppiProOverlayVer++;ppiPairNet=null;ppiCacheKey='';ppiDrawKey='';
+    savePpiOrig();ppiBuildChainUI();ppiBuildSeq();ppiSeqAnnots=data.annotations||[];ppiSeqChain=data.seqChain||ppiSeqChain;ppiProPopulateChainControls();ppiProRenderSelections();ppiProRenderViews();ppiProSyncLegacyConfidence();ppiProRenderConfidence();$('drop-ppi').textContent=ppiName;$('drop-ppi').classList.add('active');switchTab('ppi');renderPPI();if(data.view)viewer3d.setView(data.view);viewer3d.render();
+  }finally{hideBusy()}
+}
+if($('ppiProjectImport'))$('ppiProjectImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await ppiProRestore(JSON.parse(await f.text()));$('ppiProjectStatus').textContent='已导入 PPI 项目：'+f.name}catch(err){alert('PPI 项目导入失败：'+err.message)}e.target.value=''};
+async function ppiProBuildInterface(recompute){
+  if(!ppiModel){alert('请先载入结构');return}if(ppiCacheKey!==ppiComputeKey()){restorePpiCoords();computePPI();ppiCacheKey=ppiComputeKey()}if(!ppiContacts.length){alert('当前链角色和阈值下没有可用界面接触');return}if(!recompute&&ppiProInterface&&!ppiProInterface.stale){ppiProDrawInterface();return}showBusy('正在生成 PPI 界面明细 …');await uiTick();try{
+    const typeMap=new Map();ppiIxnData.forEach(x=>{const k=alignConfAtomKey(x.a1)+'|'+alignConfAtomKey(x.a2);if(!typeMap.has(k))typeMap.set(k,new Set());typeMap.get(k).add(x.type)});const ca=ppiProAnalyzeConfidence(),rows=ppiContacts.map(c=>({a:{chain:c.a.chain||'_',resn:c.a.resn,resi:c.a.resi},b:{chain:c.b.chain||'_',resn:c.b.resn,resi:c.b.resi},d:c.d,types:[...(typeMap.get(alignConfAtomKey(c.a)+'|'+alignConfAtomKey(c.b))||[])],pae:ca?alignPaeStats([c],ppiProConf,ca.mapping).mean:null}));
+    const pairKeys=[...new Set(rows.map(r=>r.a.chain+'|'+r.b.chain))],chains=pairKeys.map(k=>{const[a,b]=k.split('|'),cc=rows.filter(r=>r.a.chain===a&&r.b.chain===b),s=computePairStats([a],[b],ppiModel),ip=ppiProConf?alignChainPairMetric(ppiProConf.chainPairIptm,a,b,ca.order):null;return{a,b,contacts:cc.length,residues:new Set(cc.flatMap(r=>[r.a.chain+':'+r.a.resi,r.b.chain+':'+r.b.resi])).size,bsa:s.bsa,iptm:ip,pae:ca?alignPaeStats(s.contacts,ppiProConf,ca.mapping):null}});
+    ppiProInterface={rows,chains,key:ppiComputeKey(),stale:false,time:new Date().toLocaleString()};ppiProPopulateChainControls();ppiProDrawInterface();
+  }catch(e){alert('界面明细分析失败：'+e.message);console.error(e)}finally{hideBusy()}
+}
+function ppiProDrawInterface(){
+  const d=ppiProInterface;if(!d)return;const typeCn={HB:'氢键',SB:'盐桥',HY:'疏水','ππ':'π–π','πCat':'π–阳离子',SS:'二硫',XB:'卤键',vdW:'vdW'};$('ppiIfaceChainSummary').innerHTML=(d.stale?'<div style="color:#f59e0b">参数已改变，请刷新界面明细。</div>':'')+d.chains.map(c=>'<div><b>'+proEsc(chainDisp(c.a))+' ↔ '+proEsc(chainDisp(c.b))+'</b>：'+c.contacts+' 对接触，涉及 '+c.residues+' 个残基；BSA≈'+(Number.isFinite(c.bsa)?c.bsa.toFixed(1)+' Å²':'—')+'；ipTM '+(c.iptm===null?'—':c.iptm.toFixed(3))+'；实际界面 PAE '+(c.pae&&c.pae.mean!==null?c.pae.mean.toFixed(2)+' Å':'—')+'</div>').join('');
+  let ch=$('ppiIfaceMapChain').value;if(!ppiChains.includes(ch))ch=ppiChains[0];const residues=(alignChainResidues(ppiModel)[ch]||{}).atoms||[],iface=new Set();d.rows.forEach(r=>{if(r.a.chain===ch)iface.add(r.a.resi);if(r.b.chain===ch)iface.add(r.b.resi)});const n=residues.length,W=680,L=20,h=22,y=25,w=W/Math.max(1,n);let svg='<text x="20" y="15" fill="#94a3b8" font-size="11">灰＝非界面，青＝界面，黄＝核心 pLDDT&gt;70，红＝低置信 pLDDT≤50</text>';residues.forEach((a,i)=>{const info=ppiIfaceList.find(r=>r.chain===ch&&r.resi===a.resi),isIf=iface.has(a.resi),col=isIf?(info&&info.core?'#facc15':info&&!info.eff?'#ef4444':'#22d3ee'):'#334155';svg+='<rect x="'+(L+i*w).toFixed(2)+'" y="'+y+'" width="'+Math.max(.5,w+.1).toFixed(2)+'" height="'+h+'" fill="'+col+'" onclick="ppiProFocusMapResidue(\''+proEsc(ch)+'\','+a.resi+')" style="cursor:pointer"><title>'+proEsc(a.resn+a.resi+(isIf?' · 界面':''))+'</title></rect>'});svg+='<text x="20" y="68" fill="#64748b" font-size="11">'+(residues[0]?residues[0].resi:'—')+'</text><text x="700" y="68" text-anchor="end" fill="#64748b" font-size="11">'+(residues[n-1]?residues[n-1].resi:'—')+'</text>';$('ppiIfaceSeqMap').innerHTML=svg;
+  let html='<table class="ixn-table"><tr><th>残基A</th><th>残基B</th><th>Å</th><th>几何候选</th><th>双向PAE</th></tr>';d.rows.slice(0,400).forEach((r,i)=>{html+='<tr onclick="ppiProFocusInterfaceRow('+i+')"><td>'+proEsc(chainTag(r.a.chain)+':'+r.a.resn+r.a.resi)+'</td><td>'+proEsc(chainTag(r.b.chain)+':'+r.b.resn+r.b.resi)+'</td><td>'+r.d.toFixed(2)+'</td><td>'+proEsc(r.types.map(t=>typeCn[t]||t).join('、')||'接触')+'</td><td>'+(r.pae===null?'—':r.pae.toFixed(2))+'</td></tr>'});$('ppiIfaceDetailTable').innerHTML=html+'</table>'+(d.rows.length>400?'<div style="font-size:10px;color:#64748b">仅显示前 400 对；CSV 包含全部 '+d.rows.length+' 对。</div>':'');
+}
+function ppiProFocusMapResidue(chain,resi){zoomToAtoms(atomsOfResidue(ppiModel,chain,resi))}
+function ppiProFocusInterfaceRow(i){const r=ppiProInterface&&ppiProInterface.rows[i];if(r)zoomToAtoms(atomsOfResidue(ppiModel,r.a.chain,r.a.resi).concat(atomsOfResidue(ppiModel,r.b.chain,r.b.resi)))}
+function ppiProExportInterfaceCsv(){if(!ppiProInterface){alert('请先生成界面明细');return}let csv='链A,残基A,链B,残基B,最小距离_A,几何候选类型,双向PAE_A\n';ppiProInterface.rows.forEach(r=>{csv+=[r.a.chain,r.a.resn+r.a.resi,r.b.chain,r.b.resn+r.b.resi,r.d,r.types.join('|'),r.pae].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')+'\n'});proDownload('\ufeff'+csv,'PPI_界面接触明细.csv','text/csv;charset=utf-8')}
+if($('ppiIfaceMapChain'))$('ppiIfaceMapChain').onchange=()=>ppiProDrawInterface();
+function ppiProFitMembrane(){
+  if(!ppiModel){alert('请先载入结构');return}$('explode-ppi').value=0;restorePpiCoords();const atoms=proRegionAtoms(ppiModel,$('ppiMemTmRegions').value);if(atoms.length<3){alert('跨膜区至少需要 3 个 Cα；格式如 A:20-50;A:70-100');return}const c=centroid(atoms.map(pos)),A=[[0,0,0],[0,0,0],[0,0,0]];atoms.forEach(a=>{const v=sub(pos(a),c),x=[v.x,v.y,v.z];for(let i=0;i<3;i++)for(let j=0;j<3;j++)A[i][j]+=x[i]*x[j]/atoms.length});let n=proJacobiSmallestEigen(A);const ex=proRegionAtoms(ppiModel,$('ppiMemExtraRegions').value);if(ex.length&&dot(sub(centroid(ex.map(pos)),c),n)<0)n={x:-n.x,y:-n.y,z:-n.z};ppiProMembrane={center:c,normal:n,thickness:Math.max(5,num('ppiMemThickness',30)),visible:true,structureVer:ppiDataVer,tm:$('ppiMemTmRegions').value,extra:$('ppiMemExtraRegions').value,results:null};ppiProOverlayVer++;ppiDrawKey='';renderPPI();$('ppiMemSummary').textContent='膜平面已拟合：'+atoms.length+' 个跨膜区 Cα；'+(ex.length?'胞外方向已由参照区确定。':'未提供胞外参照区，当前正方向为任意方向，请检查或手动翻转。');ppiProRunMembrane();
+}
+function ppiProRunMembrane(){
+  const mem=ppiProMembrane;if(!mem||!ppiModel){alert('请先拟合膜平面');return}if(mem.structureVer!==ppiDataVer){alert('膜平面来自旧结构，请重新拟合');return}restorePpiCoords();const suspect=[];ppiContacts.forEach(c=>{const ra=proMembraneRegion(c.a,mem),rb=proMembraneRegion(c.b,mem);if((ra==='胞外'&&rb==='胞质')||(ra==='胞质'&&rb==='胞外'))suspect.push({a:{chain:c.a.chain||'_',resn:c.a.resn,resi:c.a.resi,region:ra},b:{chain:c.b.chain||'_',resn:c.b.resn,resi:c.b.resi,region:rb},d:c.d})});const chains=[];Object.entries(alignChainResidues(ppiModel)).forEach(([ch,v])=>{const counts={'胞外':0,'膜内':0,'胞质':0};v.atoms.forEach(a=>counts[proMembraneRegion(a,mem)]++);chains.push({chain:ch,counts})});const tm=proRegionAtoms(ppiModel,mem.tm),tmOutside=tm.filter(a=>proMembraneRegion(a,mem)!=='膜内').length;mem.results={suspect,chains,tmCount:tm.length,tmOutside,time:new Date().toLocaleString(),contactKey:ppiComputeKey()};$('ppiMemSummary').textContent='跨膜区 '+tm.length+' 个 Cα，其中 '+tmOutside+' 个落在指定膜厚之外；当前界面胞外—胞质直接接触 '+suspect.length+' 对。';$('ppiMemDetails').innerHTML='<div>法线=('+mem.normal.x.toFixed(3)+', '+mem.normal.y.toFixed(3)+', '+mem.normal.z.toFixed(3)+')；中心=('+mem.center.x.toFixed(2)+', '+mem.center.y.toFixed(2)+', '+mem.center.z.toFixed(2)+')；膜厚 '+mem.thickness+' Å</div>'+chains.map(c=>'<div>Chain '+proEsc(c.chain)+'：胞外 '+c.counts['胞外']+'，膜内 '+c.counts['膜内']+'，胞质 '+c.counts['胞质']+'</div>').join('')+(suspect.length?'<div style="color:#f59e0b"><b>拓扑疑点：</b>'+suspect.slice(0,30).map(c=>proEsc(c.a.chain+':'+c.a.resn+c.a.resi+'（'+c.a.region+'） ↔ '+c.b.chain+':'+c.b.resn+c.b.resi+'（'+c.b.region+'） '+c.d.toFixed(2)+' Å')).join('；')+'</div>':'<div>未检出跨胞外—胞质的直接界面接触。</div>');ppiProOverlayVer++;ppiDrawKey='';renderPPI();
+}
+function ppiProFlipMembrane(){if(!ppiProMembrane){alert('请先拟合膜平面');return}const n=ppiProMembrane.normal;ppiProMembrane.normal={x:-n.x,y:-n.y,z:-n.z};ppiProOverlayVer++;ppiDrawKey='';renderPPI();ppiProRunMembrane()}
+function ppiProToggleMembrane(){if(!ppiProMembrane){alert('请先拟合膜平面');return}ppiProMembrane.visible=!ppiProMembrane.visible;ppiProOverlayVer++;ppiDrawKey='';renderPPI()}
+function ppiProDrawMembraneOverlay(){const mem=ppiProMembrane;if(!mem||!mem.visible||mem.structureVer!==ppiDataVer||!ppiModel)return;const n=mem.normal,u=norm(cross(n,Math.abs(n.z)<.9?{x:0,y:0,z:1}:{x:1,y:0,z:0})),v=norm(cross(n,u)),atoms=ppiModel.selectedAtoms({}),size=Math.max(25,Math.min(100,atoms.length?Math.sqrt(atoms.reduce((s,a)=>Math.max(s,dist(pos(a),mem.center)**2),0))*.6:50)),pt=(x,y)=>({x:mem.center.x+u.x*x+v.x*y,y:mem.center.y+u.y*x+v.y*y,z:mem.center.z+u.z*x+v.z*y}),corners=[pt(-size,-size),pt(size,-size),pt(size,size),pt(-size,size)];for(let i=0;i<4;i++)viewer3d.addCylinder({start:corners[i],end:corners[(i+1)%4],radius:.08,color:'#22d3ee',dashed:true,fromCap:1,toCap:1});const end={x:mem.center.x+n.x*mem.thickness,y:mem.center.y+n.y*mem.thickness,z:mem.center.z+n.z*mem.thickness};viewer3d.addCylinder({start:mem.center,end,radius:.12,color:'#22d3ee',fromCap:1,toCap:1});viewer3d.addSphere({center:end,radius:.45,color:'#22d3ee'});viewer3d.addLabel('胞外方向',{position:end,fontSize:11,fontColor:'#e2e8f0',backgroundColor:'#0f172a',backgroundOpacity:.8,inFront:true})}
+function ppiProExtendedReportLines(){
+  const l=[],pv=v=>v===null||v===undefined?'—':v,ca=ppiProCa||ppiProAnalyzeConfidence();if(ppiProConf){l.push('','[PAE／ipTM 与映射]','  置信度文件: '+ppiProConf.files.join('、'),'  全局 ipTM: '+pv(ppiProConf.iptm)+'；pTM: '+pv(ppiProConf.ptm),'  映射: '+(ca?ca.mapping.note:'—'));const p=ca&&ca.interfacePae;if(p)l.push('  当前实际接触双向 PAE: 均值 '+pv(p.mean)+' Å；中位 '+pv(p.median)+' Å；映射 '+p.mapped+'/'+p.n+'；覆盖率 '+(p.coverage===undefined?'—':(100*p.coverage).toFixed(1)+'%'));l.push('  解释边界: PAE 是预测相对位置误差，ipTM 是整体界面指标，均不是实验正确率。')}
+  if(ppiProQc){l.push('','[输入模型质量检查]'+(ppiProQc.structureVer!==ppiDataVer?'（旧结构结果，需重跑）':''),'  内部极端冲突残基对: '+ppiProQc.clashes.length,'  JSON–CIF: '+ppiProQc.mappingNote+'；已映射 '+ppiProQc.mapped+'/'+ppiProQc.residues);ppiProQc.chains.forEach(c=>l.push('  Chain '+c.chain+'：'+c.length+' aa；编号跳号 '+c.numberGaps.length+'；Cα 链断裂 '+c.breaks.length));if(ppiProQc.sequence&&!ppiProQc.sequence.error)l.push('  理论序列：'+ppiProQc.sequence.refLength+' aa；模型 '+ppiProQc.sequence.modelLength+' aa；未建模参考位置 '+proRanges(ppiProQc.sequence.missing))}
+  if(ppiProMulti){l.push('','[多模型 PPI 重复性]'+(ppiProMulti.stale?'（参数已改变，需重跑）':''),'  可用模型数: '+ppiProMulti.total+'；警告: '+ppiProMulti.warnings.length);ppiProMulti.rows.forEach(r=>l.push('  '+r.name+'：有效界面 '+pv(r.interfaceN)+'；接触候选 '+pv(r.total)+'；BSA '+pv(r.bsa)+'；ipTM '+pv(r.iptm)+'；实际界面 PAE '+pv(r.pae)+(r.error?'；错误 '+r.error:'')));l.push('  链对重复性: '+ppiProMulti.chainConsensus.map(x=>chainTag(x.a)+'↔'+chainTag(x.b)+':'+x.n+'/'+ppiProMulti.total).join('；'));l.push('  残基接触共识: '+ppiProMulti.consensus.map(x=>x.a.chain+':'+x.a.resn+x.a.resi+'↔'+x.b.chain+':'+x.b.resn+x.b.resi+':'+x.n+'/'+ppiProMulti.total).join('；'))}
+  if(ppiProInterface){l.push('','[界面分链统计]');ppiProInterface.chains.forEach(c=>l.push('  '+chainDisp(c.a)+' ↔ '+chainDisp(c.b)+'：'+c.contacts+' 对接触；BSA '+pv(c.bsa)+' Å²；ipTM '+pv(c.iptm)+'；界面 PAE '+pv(c.pae&&c.pae.mean)+' Å'))}
+  if(ppiProSelections.length||ppiProMeasurements.length){l.push('','[命名选区与测量]');ppiProSelections.forEach(d=>l.push('  选区 '+d.name+'：链 '+d.chains.join(',')+'；范围 '+d.ranges.map(r=>r[0]+'-'+r[1]).join(',')));ppiProMeasurements.forEach(m=>l.push('  '+m.text+'：'+m.atoms.map(a=>a.chain+':'+a.resn+a.resi+':'+a.atom).join(' ↔ ')))}
+  if(ppiProMembrane&&ppiProMembrane.results){const m=ppiProMembrane;l.push('','[膜平面与拓扑辅助]','  膜厚 '+m.thickness+' Å；跨膜区 '+m.results.tmCount+' Cα；膜厚之外 '+m.results.tmOutside+'；胞外—胞质直接接触疑点 '+m.results.suspect.length);m.results.suspect.forEach(c=>l.push('  '+c.a.chain+':'+c.a.resn+c.a.resi+'（'+c.a.region+'） ↔ '+c.b.chain+':'+c.b.resn+c.b.resi+'（'+c.b.region+'） '+c.d.toFixed(3)+' Å'))}
+  return l;
+}
 
 /* ===== Konglab 访问门逻辑 ===== */
 const GATE_HASH='b7b39a9c6e00b734c017b3ab8ccba421fd6829a458f45049409eee532141d8cf';
